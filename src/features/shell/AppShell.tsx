@@ -272,9 +272,17 @@ export function AppShell() {
   const unread = useUnreadCount();
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const isDesktop = useMediaQuery('(min-width: 1024px)');
 
   useDocumentTitle();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -291,7 +299,14 @@ export function AppShell() {
   const primary = nav.slice(0, 4);
 
   const mobileTop = (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-background/85 px-3 backdrop-blur-md lg:hidden safe-top">
+    <header
+      className={cn(
+        // min-h (not fixed h): safe-top padding must ADD to the 56px row, otherwise
+        // the status-bar inset squeezes the icons and the border lands mid-content.
+        'sticky top-0 z-40 flex min-h-14 items-center gap-2 bg-background/85 px-3 backdrop-blur-md lg:hidden safe-top',
+        scrolled && 'border-b border-line',
+      )}
+    >
       <IconButton aria-label="Open menu" onClick={() => setMenuOpen(true)} className="text-foreground">
         <MenuIcon />
       </IconButton>

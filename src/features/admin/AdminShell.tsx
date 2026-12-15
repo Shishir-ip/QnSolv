@@ -157,7 +157,7 @@ export function AdminShell() {
       </aside>
 
       {/* ───── Phone / tablet top bar ───── */}
-      <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-background/85 px-3 backdrop-blur-md lg:hidden safe-top">
+      <header className="sticky top-0 z-40 flex min-h-14 items-center gap-2 border-b border-line bg-background/85 px-3 backdrop-blur-md lg:hidden safe-top">
         <IconButton aria-label="Open admin menu" onClick={() => setMenuOpen(true)} className="text-foreground">
           <MenuIcon />
         </IconButton>

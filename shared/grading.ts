@@ -57,10 +57,13 @@ export function gradeQuestion(
 
     case 'short': {
       const text = a && a.kind === 'text' ? a.text : '';
-      const answered = text.trim().length > 0;
+      const images = a && a.kind === 'text' ? (a.images ?? []) : [];
+      const answered = text.trim().length > 0 || images.length > 0;
       // No accepted answers means the teacher marks it by hand.
       if (!key || key.kind !== 'text' || key.accepted.length === 0) return result(0, max, answered, true);
       if (!answered) return unanswered(max);
+      // Photos without text cannot be auto-matched — the teacher reviews them.
+      if (!text.trim()) return result(0, max, true, true);
       const given = normalizeText(text, key.caseSensitive);
       const ok = key.accepted.some((x) => normalizeText(x, key.caseSensitive) === given);
       return result(ok ? max : -neg, max, true, false);
@@ -79,7 +82,10 @@ export function gradeQuestion(
       const n = countBlanks(q.statement);
       if (n === 0) return unanswered(max);
       const blanks = a && a.kind === 'fill' ? a.blanks : [];
-      if (!blanks.slice(0, n).some((b) => b.trim().length > 0)) return unanswered(max);
+      const fillImages = a && a.kind === 'fill' ? (a.images ?? []) : [];
+      if (!blanks.slice(0, n).some((b) => b.trim().length > 0)) {
+        return fillImages.length > 0 ? result(0, max, true, true) : unanswered(max);
+      }
       let ok = 0;
       for (let i = 0; i < n; i++) {
         const accepted = key.blanks[i] ?? [];
@@ -92,7 +98,8 @@ export function gradeQuestion(
     case 'numeric': {
       if (!key || key.kind !== 'numeric') return result(0, max, !!a, true);
       const value = a && a.kind === 'numeric' ? parseNumber(a.text) : null;
-      if (value === null) return unanswered(max);
+      const numImages = a && a.kind === 'numeric' ? (a.images ?? []) : [];
+      if (value === null) return numImages.length > 0 ? result(0, max, true, true) : unanswered(max);
       return result(Math.abs(value - key.value) <= key.tolerance ? max : -neg, max, true, false);
     }
 

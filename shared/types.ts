@@ -118,6 +118,9 @@ export interface ShortQuestion extends QuestionCore {
   type: 'short';
   maxChars: number;
   lines: 1 | 2 | 3;
+  /** Optional for exams created before photo attachments existed; treated as enabled when absent. */
+  allowImages?: boolean;
+  maxImages?: number;
 }
 
 export interface LongQuestion extends QuestionCore {
@@ -136,11 +139,17 @@ export interface UploadQuestion extends QuestionCore {
 /** Blanks are written as `___` (three or more underscores) inside `statement`. */
 export interface FillQuestion extends QuestionCore {
   type: 'fill';
+  /** Optional for exams created before photo attachments existed; treated as enabled when absent. */
+  allowImages?: boolean;
+  maxImages?: number;
 }
 
 export interface NumericQuestion extends QuestionCore {
   type: 'numeric';
   unit: string;
+  /** Optional for exams created before photo attachments existed; treated as enabled when absent. */
+  allowImages?: boolean;
+  maxImages?: number;
 }
 
 export interface ListItem {
@@ -232,11 +241,11 @@ export type AnswerKey =
 export type Answer =
   | { kind: 'choice'; optionIds: string[] }
   | { kind: 'boolean'; value: boolean }
-  | { kind: 'text'; text: string }
+  | { kind: 'text'; text: string; images?: string[] }
   | { kind: 'long'; text: string; images: string[] }
   | { kind: 'upload'; images: string[] }
-  | { kind: 'fill'; blanks: string[] }
-  | { kind: 'numeric'; value: number | null; text: string }
+  | { kind: 'fill'; blanks: string[]; images?: string[] }
+  | { kind: 'numeric'; value: number | null; text: string; images?: string[] }
   | { kind: 'match'; pairs: Record<string, string> }
   | { kind: 'order'; itemIds: string[] }
   | { kind: 'matrix'; rows: Record<string, string> }

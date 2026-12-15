@@ -42,15 +42,15 @@ export function describeAnswer(q: Question, a: Answer | undefined): string {
     case 'boolean':
       return (q.type === 'boolean' ? (a.value ? q.trueLabel : q.falseLabel) : String(a.value));
     case 'text':
-      return a.text || 'No answer';
+      return [a.text, (a.images?.length ?? 0) > 0 ? `${a.images!.length} photo${a.images!.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || 'No answer';
     case 'long':
       return [a.text, a.images.length ? `${a.images.length} photo${a.images.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || 'No answer';
     case 'upload':
       return a.images.length ? `${a.images.length} photo${a.images.length > 1 ? 's' : ''}` : 'No answer';
     case 'fill':
-      return a.blanks.map((b, i) => `${i + 1}. ${b || '—'}`).join('   ');
+      return [a.blanks.map((b, i) => `${i + 1}. ${b || '—'}`).join('   '), (a.images?.length ?? 0) > 0 ? `${a.images!.length} photo${a.images!.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
     case 'numeric':
-      return a.text || 'No answer';
+      return [a.text, (a.images?.length ?? 0) > 0 ? `${a.images!.length} photo${a.images!.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || 'No answer';
     case 'match':
       return q.type === 'match' ? q.left.map((l) => `${l.text} → ${optionText(a.pairs[l.id] ?? '')}`).join(';  ') : '';
     case 'order':
@@ -238,17 +238,28 @@ function AnswerBody({ question: q, answer, onPhoto }: { question: Question; answ
   }
   if (q.type === 'fill' && answer.kind === 'fill') {
     return (
-      <p className="rich-text text-[15px] leading-8 text-foreground">
-        {parseFillSegments(q.statement).map((s, i) =>
-          s.type === 'text' ? (
-            <span key={i}>{s.text}</span>
-          ) : (
-            <span key={i} className="mx-1 inline-block min-w-16 rounded-md border border-line-strong bg-surface px-2 text-center font-medium">
-              {answer.blanks[s.index] || <span className="text-muted-2">blank</span>}
-            </span>
-          ),
-        )}
-      </p>
+      <>
+        <p className="rich-text text-[15px] leading-8 text-foreground">
+          {parseFillSegments(q.statement).map((s, i) =>
+            s.type === 'text' ? (
+              <span key={i}>{s.text}</span>
+            ) : (
+              <span key={i} className="mx-1 inline-block min-w-16 rounded-md border border-line-strong bg-surface px-2 text-center font-medium">
+                {answer.blanks[s.index] || <span className="text-muted-2">blank</span>}
+              </span>
+            ),
+          )}
+        </p>
+        <AnswerPhotos images={answer.images ?? []} onImage={onPhoto} />
+      </>
+    );
+  }
+  if (answer.kind === 'text' || answer.kind === 'numeric') {
+    return (
+      <>
+        <p className="rich-text text-sm leading-6 whitespace-pre-wrap text-foreground">{answer.text || <span className="text-muted">No written answer</span>}</p>
+        <AnswerPhotos images={answer.images ?? []} onImage={onPhoto} />
+      </>
     );
   }
   return <p className="rich-text text-sm leading-6 whitespace-pre-wrap text-foreground">{describeAnswer(q, answer)}</p>;

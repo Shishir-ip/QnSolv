@@ -325,17 +325,36 @@ export function QuestionEditor({
         )}
 
         {q.type === 'short' && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Max characters">
-              <NumberInput min={10} max={1000} value={q.maxChars} disabled={disabled} onValue={(maxChars) => onChange({ ...q, maxChars })} />
-            </Field>
-            <Field label="Input lines">
-              <Select value={q.lines} disabled={disabled} onChange={(e) => onChange({ ...q, lines: Number(e.target.value) as 1 | 2 | 3 })}>
-                <option value={1}>Single line</option>
-                <option value={2}>2 lines</option>
-                <option value={3}>3 lines</option>
-              </Select>
-            </Field>
+          <div className="space-y-3 rounded-xl border border-line p-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Max characters">
+                <NumberInput min={10} max={1000} value={q.maxChars} disabled={disabled} onValue={(maxChars) => onChange({ ...q, maxChars })} />
+              </Field>
+              <Field label="Input lines">
+                <Select value={q.lines} disabled={disabled} onChange={(e) => onChange({ ...q, lines: Number(e.target.value) as 1 | 2 | 3 })}>
+                  <option value={1}>Single line</option>
+                  <option value={2}>2 lines</option>
+                  <option value={3}>3 lines</option>
+                </Select>
+              </Field>
+            </div>
+            <Switch checked={q.allowImages !== false} disabled={disabled} onChange={(allowImages) => onChange({ ...q, allowImages })} label="Allow students to attach photos / images" />
+            {q.allowImages !== false && (
+              <Field label="Max images allowed">
+                <NumberInput min={1} max={LIMITS.maxUploadImagesAnswer} value={q.maxImages ?? 4} disabled={disabled} onValue={(maxImages) => onChange({ ...q, maxImages })} />
+              </Field>
+            )}
+          </div>
+        )}
+
+        {q.type === 'fill' && (
+          <div className="space-y-3 rounded-xl border border-line p-4">
+            <Switch checked={q.allowImages !== false} disabled={disabled} onChange={(allowImages) => onChange({ ...q, allowImages })} label="Allow students to attach photos / images" />
+            {q.allowImages !== false && (
+              <Field label="Max images allowed">
+                <NumberInput min={1} max={LIMITS.maxUploadImagesAnswer} value={q.maxImages ?? 4} disabled={disabled} onValue={(maxImages) => onChange({ ...q, maxImages })} />
+              </Field>
+            )}
           </div>
         )}
 
@@ -365,9 +384,17 @@ export function QuestionEditor({
         )}
 
         {q.type === 'numeric' && (
-          <Field label="Unit (optional)" hint="Shown next to the number box, e.g. m/s, kg, %">
-            <Input value={q.unit} disabled={disabled} onChange={(e) => onChange({ ...q, unit: e.target.value })} placeholder="e.g. cm, %, km/h" />
-          </Field>
+          <div className="space-y-3 rounded-xl border border-line p-4">
+            <Field label="Unit (optional)" hint="Shown next to the number box, e.g. m/s, kg, %">
+              <Input value={q.unit} disabled={disabled} onChange={(e) => onChange({ ...q, unit: e.target.value })} placeholder="e.g. cm, %, km/h" />
+            </Field>
+            <Switch checked={q.allowImages !== false} disabled={disabled} onChange={(allowImages) => onChange({ ...q, allowImages })} label="Allow students to attach photos / images" />
+            {q.allowImages !== false && (
+              <Field label="Max images allowed">
+                <NumberInput min={1} max={LIMITS.maxUploadImagesAnswer} value={q.maxImages ?? 4} disabled={disabled} onValue={(maxImages) => onChange({ ...q, maxImages })} />
+              </Field>
+            )}
+          </div>
         )}
 
         {q.type === 'match' && (

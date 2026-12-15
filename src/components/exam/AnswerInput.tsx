@@ -141,37 +141,58 @@ export function AnswerInput({ question: q, value, onChange, disabled, invalid }:
 
     case 'short': {
       const text = value && value.kind === 'text' ? value.text : '';
+      const images = value && value.kind === 'text' ? (value.images ?? []) : [];
+      const emit = (nextText: string, nextImages: string[]) =>
+        onChange(nextText.trim() || nextImages.length ? { kind: 'text', text: nextText, images: nextImages } : undefined);
       const counter = <CharCounter value={text} max={q.maxChars} />;
+      const attach = q.allowImages !== false && (
+        <MultiImageUploader
+          purpose="answer"
+          primary="camera"
+          max={q.maxImages ?? 4}
+          value={images}
+          disabled={disabled}
+          onChange={(urls) => emit(text, urls)}
+          label="Attach photos (optional)"
+          hint="Show your working — capture with the camera or pick from the gallery."
+        />
+      );
       if (q.lines > 1) {
         return (
-          <div className="space-y-1.5">
-            <Textarea
-              aria-label="Your answer"
-              value={text}
-              disabled={disabled}
-              invalid={invalid}
-              rows={q.lines + 1}
-              maxLength={q.maxChars}
-              onChange={(e) => onChange(e.target.value.trim() ? { kind: 'text', text: e.target.value } : undefined)}
-              placeholder="Type your answer…"
-            />
-            {counter}
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Textarea
+                aria-label="Your answer"
+                value={text}
+                disabled={disabled}
+                invalid={invalid}
+                rows={q.lines + 1}
+                maxLength={q.maxChars}
+                onChange={(e) => emit(e.target.value, images)}
+                placeholder="Type your answer…"
+              />
+              {counter}
+            </div>
+            {attach}
           </div>
         );
       }
       return (
-        <div className="space-y-1.5">
-          <Input
-            aria-label="Your answer"
-            value={text}
-            disabled={disabled}
-            invalid={invalid}
-            maxLength={q.maxChars}
-            autoComplete="off"
-            onChange={(e) => onChange(e.target.value.trim() ? { kind: 'text', text: e.target.value } : undefined)}
-            placeholder="Type your answer…"
-          />
-          {counter}
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Input
+              aria-label="Your answer"
+              value={text}
+              disabled={disabled}
+              invalid={invalid}
+              maxLength={q.maxChars}
+              autoComplete="off"
+              onChange={(e) => emit(e.target.value, images)}
+              placeholder="Type your answer…"
+            />
+            {counter}
+          </div>
+          {attach}
         </div>
       );
     }
@@ -233,53 +254,82 @@ export function AnswerInput({ question: q, value, onChange, disabled, invalid }:
 
     case 'fill': {
       const blanks = value && value.kind === 'fill' ? value.blanks : [];
+      const images = value && value.kind === 'fill' ? (value.images ?? []) : [];
       const set = (index: number, text: string) => {
         const next = [...blanks];
         next[index] = text;
-        onChange({ kind: 'fill', blanks: next });
+        onChange({ kind: 'fill', blanks: next, images });
       };
       return (
-        <p className="rich-text text-[17px] leading-[3] text-foreground">
-          {parseFillSegments(q.statement).map((segment, i) =>
-            segment.type === 'text' ? (
-              <span key={i}>{segment.text}</span>
-            ) : (
-              <BlankInput
-                key={i}
-                index={segment.index}
-                value={blanks[segment.index] ?? ''}
-                disabled={disabled}
-                invalid={invalid && !(blanks[segment.index] ?? '').trim()}
-                onChange={set}
-              />
-            ),
+        <div className="space-y-3">
+          <p className="rich-text text-[17px] leading-[3] text-foreground">
+            {parseFillSegments(q.statement).map((segment, i) =>
+              segment.type === 'text' ? (
+                <span key={i}>{segment.text}</span>
+              ) : (
+                <BlankInput
+                  key={i}
+                  index={segment.index}
+                  value={blanks[segment.index] ?? ''}
+                  disabled={disabled}
+                  invalid={invalid && !(blanks[segment.index] ?? '').trim()}
+                  onChange={set}
+                />
+              ),
+            )}
+          </p>
+          {q.allowImages !== false && (
+            <MultiImageUploader
+              purpose="answer"
+              primary="camera"
+              max={q.maxImages ?? 4}
+              value={images}
+              disabled={disabled}
+              onChange={(urls) => onChange({ kind: 'fill', blanks, images: urls })}
+              label="Attach photos (optional)"
+              hint="Show your working — capture with the camera or pick from the gallery."
+            />
           )}
-        </p>
+        </div>
       );
     }
 
     case 'numeric': {
       const text = value && value.kind === 'numeric' ? value.text : '';
+      const images = value && value.kind === 'numeric' ? (value.images ?? []) : [];
+      const emit = (raw: string, nextImages: string[]) =>
+        onChange(raw.trim() || nextImages.length ? { kind: 'numeric', value: raw.trim() ? parseNumber(raw) : null, text: raw, images: nextImages } : undefined);
       return (
-        <div className="max-w-64">
-          <div className="relative">
-            <Input
-              aria-label="Your answer"
-              inputMode="decimal"
-              autoComplete="off"
-              value={text}
-              disabled={disabled}
-              invalid={invalid}
-              onChange={(e) => {
-                const raw = e.target.value;
-                onChange(raw.trim() ? { kind: 'numeric', value: parseNumber(raw), text: raw } : undefined);
-              }}
-              placeholder={q.unit ? `Answer in ${q.unit}` : 'Enter a number'}
-              className={cn('h-12 text-lg', q.unit && 'pr-20')}
-            />
-            {q.unit && <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-sm font-medium text-muted">{q.unit}</span>}
+        <div className="space-y-3">
+          <div className="max-w-64">
+            <div className="relative">
+              <Input
+                aria-label="Your answer"
+                inputMode="decimal"
+                autoComplete="off"
+                value={text}
+                disabled={disabled}
+                invalid={invalid}
+                onChange={(e) => emit(e.target.value, images)}
+                placeholder={q.unit ? `Answer in ${q.unit}` : 'Enter a number'}
+                className={cn('h-12 text-lg', q.unit && 'pr-20')}
+              />
+              {q.unit && <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-sm font-medium text-muted">{q.unit}</span>}
+            </div>
+            <p className="mt-1.5 text-xs text-muted">Numbers only. Decimals are allowed.</p>
           </div>
-          <p className="mt-1.5 text-xs text-muted">Numbers only. Decimals are allowed.</p>
+          {q.allowImages !== false && (
+            <MultiImageUploader
+              purpose="answer"
+              primary="camera"
+              max={q.maxImages ?? 4}
+              value={images}
+              disabled={disabled}
+              onChange={(urls) => emit(text, urls)}
+              label="Attach photos (optional)"
+              hint="Show your working — capture with the camera or pick from the gallery."
+            />
+          )}
         </div>
       );
     }

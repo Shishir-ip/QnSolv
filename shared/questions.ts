@@ -162,15 +162,15 @@ export function createQuestion(type: QuestionType, order: number, parentId: stri
     case 'boolean':
       return { ...base, type, trueLabel: 'True', falseLabel: 'False' };
     case 'short':
-      return { ...base, type, maxChars: 200, lines: 1 };
+      return { ...base, type, maxChars: 200, lines: 1, allowImages: true, maxImages: 4 };
     case 'long':
       return { ...base, type, maxChars: 5000, minWords: 0, allowImages: true, maxImages: 4 };
     case 'upload':
       return { ...base, type, maxImages: 6 };
     case 'fill':
-      return { ...base, type, statement: '___ ' };
+      return { ...base, type, statement: '___ ', allowImages: true, maxImages: 4 };
     case 'numeric':
-      return { ...base, type, unit: '' };
+      return { ...base, type, unit: '', allowImages: true, maxImages: 4 };
     case 'match':
       return { ...base, type, left: [item(), item(), item(), item()], right: [item(), item(), item(), item()] };
     case 'order':
@@ -344,15 +344,15 @@ export function isAnswered(_q: Question, a: Answer | undefined): boolean {
     case 'boolean':
       return typeof a.value === 'boolean';
     case 'text':
-      return a.text.trim().length > 0;
+      return a.text.trim().length > 0 || (a.images?.length ?? 0) > 0;
     case 'long':
       return a.text.trim().length > 0 || a.images.length > 0;
     case 'upload':
       return a.images.length > 0;
     case 'fill':
-      return a.blanks.some((b) => b.trim().length > 0);
+      return a.blanks.some((b) => b.trim().length > 0) || (a.images?.length ?? 0) > 0;
     case 'numeric':
-      return a.text.trim().length > 0 || a.value !== null;
+      return a.text.trim().length > 0 || a.value !== null || (a.images?.length ?? 0) > 0;
     case 'match':
       return Object.keys(a.pairs).length > 0;
     case 'order':
