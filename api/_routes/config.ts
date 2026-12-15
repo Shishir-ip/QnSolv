@@ -1,4 +1,4 @@
-import pkg from '../../../package.json' with { type: 'json' };
+import pkg from '../../package.json' with { type: 'json' };
 import { header, requireMethod, withApi } from '../_lib/http.js';
 import type { ConfigResponse } from '../../shared/api-contract.js';
 
