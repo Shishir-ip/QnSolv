@@ -25,15 +25,21 @@ for (const file of ['.env.local', '.env']) {
   }
 }
 
-/** Maps `/api/exams/publish` to `api/exams/publish.ts`. Folders starting with "_" are shared code. */
+/** Maps `/api/exams/publish` to `api/_routes/exams/publish.ts`. Folders starting with "_" are
+ * shared code, except `_routes`, which holds the endpoint handlers bundled by api/[...route].ts. */
 async function discover(dir: string, base = '/api'): Promise<Map<string, string>> {
   const routes = new Map<string, string>();
   for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('_') || entry.name.startsWith('.')) continue;
+    if (entry.name.startsWith('_') || entry.name.startsWith('.')) {
+      if (entry.name === '_routes' && entry.isDirectory()) {
+        for (const [url, file] of await discover(path.join(dir, entry.name), base)) routes.set(url, file);
+      }
+      continue;
+    }
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       for (const [url, file] of await discover(full, `${base}/${entry.name}`)) routes.set(url, file);
-    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
+    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts') && !entry.name.includes('[...')) {
       routes.set(`${base}/${entry.name.replace(/\.ts$/, '')}`, full);
     }
   }
