@@ -12,6 +12,12 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    FirebaseAuthentication: {
+      // The JS SDK owns the Firebase session (signInWithCredential in auth/service.ts);
+      // the plugin only provides the native Google account chooser + ID token.
+      skipNativeAuth: true,
+      providers: ['google.com'],
+    },
     SplashScreen: {
       launchShowDuration: 1200,
       launchAutoHide: false,
