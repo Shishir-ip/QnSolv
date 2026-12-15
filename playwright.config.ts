@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
+  // prod.spec.ts runs against the live site; keep it out of the default local run.
+  testIgnore: /prod\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   retries: 0,

@@ -21,6 +21,7 @@
     "android:apk": "tsx scripts/build-apk.ts",
     "rules:test": "firebase emulators:exec --only firestore --project demo-qnsolv \"tsx scripts/rules-test.ts\"",
     "test:e2e": "playwright test",
+    "test:e2e:prod": "playwright test e2e/prod.spec.ts",
     "deploy": "vercel --prod"
   },
   "dependencies": {
