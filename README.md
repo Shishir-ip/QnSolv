@@ -46,7 +46,7 @@ npm run test:e2e            # Playwright: teacher + student flows, zero console 
 
 ## Environment variables
 
-See `.env.example`. Client (`VITE_*`): Firebase web config, optional VAPID key, `VITE_APP_URL`, `VITE_API_BASE`. Server-only: `FIREBASE_SERVICE_ACCOUNT_B64`, `FREEIMAGE_HOST_KEY`, `ADMIN_EMAIL`, `GITHUB_REPO`. Never commit `.env` or any key material.
+See `.env.example`. Client (`VITE_*`): Firebase web config, optional VAPID key, `VITE_APP_URL`, `VITE_API_BASE`. Server-only: `FIREBASE_SERVICE_ACCOUNT_B64`, `FREEIMAGE_HOST_KEY`, `ADMIN_EMAIL`, `GITHUB_REPO`, optional `GITHUB_TOKEN` (release-feed rate limits). Never commit `.env` or any key material.
 
 ## Android build
 
