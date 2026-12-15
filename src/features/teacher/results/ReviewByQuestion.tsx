@@ -1,7 +1,7 @@
 /* "By question": one question, every student's answer under it. Built for marking a whole class quickly. */
 import { memo, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronDown, Flag, ListChecks, MessageSquare, Minus, Users } from 'lucide-react';
+import { Check, ChevronDown, Flag, ListChecks, MessageSquare, Users, X } from 'lucide-react';
 import type { Answer, Question, ReviewEntry, Submission, Verdict } from '@shared/types';
 import { describeAnswer, PassagePanel, QuestionImages, RichText, VerdictBadge, typeLabel, verdictMeta } from '@/components/exam';
 import { HotspotCanvas } from '@/components/exam';
@@ -22,7 +22,7 @@ import { answerableQuestions, baseEntry, draftVerdict, isChanged, verdictForMark
 type OnReview = (submissionId: string, questionId: string, entry: ReviewEntry) => void;
 
 const quickButton =
-  'grid size-10 cursor-pointer place-items-center rounded-md border border-line bg-surface text-foreground outline-none transition-colors duration-150 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-foreground disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4';
+  'inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-line bg-surface text-foreground outline-none transition-colors duration-150 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-foreground disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4';
 
 /** Marks out of `max` with Full / Half / Zero shortcuts. */
 const CompactMark = memo(function CompactMark({ max, value, onChange }: { max: number; value: number; onChange: (awarded: number) => void }) {
@@ -48,15 +48,15 @@ const CompactMark = memo(function CompactMark({ max, value, onChange }: { max: n
         <span className="text-sm text-muted tabular">/ {formatMarks(max)}</span>
       </div>
       {max > 0 && (
-        <div className="flex gap-1">
-          <button type="button" aria-label="Full marks" className={cn(quickButton, 'text-success hover:bg-success-soft')} onClick={() => commit(String(max))}>
-            <Check aria-hidden />
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" aria-label="Mark correct — full marks" className={cn(quickButton, 'w-auto gap-1.5 px-2.5 text-xs font-semibold text-success hover:bg-success-soft')} onClick={() => commit(String(max))}>
+            <Check aria-hidden /> Correct
           </button>
           <button type="button" aria-label="Half marks" className={cn(quickButton, 'w-auto px-2.5 text-xs font-semibold')} onClick={() => commit(String(max / 2))}>
-            ½
+            ½ Half
           </button>
-          <button type="button" aria-label="No marks" className={cn(quickButton, 'text-danger hover:bg-danger-soft')} onClick={() => commit('0')}>
-            <Minus aria-hidden />
+          <button type="button" aria-label="Mark wrong — no marks" className={cn(quickButton, 'w-auto gap-1.5 px-2.5 text-xs font-semibold text-danger hover:bg-danger-soft')} onClick={() => commit('0')}>
+            <X aria-hidden /> Wrong
           </button>
         </div>
       )}

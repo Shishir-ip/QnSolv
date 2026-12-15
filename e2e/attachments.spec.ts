@@ -62,6 +62,25 @@ test('student sees attach controls on typed answers and submits', async ({ brows
     await expect(page.getByText('Q1', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Attach photos (optional)')).toBeVisible();
     await page.getByRole('textbox', { name: 'Your answer' }).fill('Dhaka');
+
+    // Attach a real photo (upload stubbed to a trusted host so the test is offline-safe).
+    await page.route('https://iili.io/e2e-answer.png', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', path: 'e2e/assets/photo.png' }),
+    );
+    await page.route('**/api/upload', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ url: 'https://iili.io/e2e-answer.png', viewerUrl: null, thumbUrl: null, width: 240, height: 160, size: 1024, filename: 'photo.png' }),
+      }),
+    );
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Add image from gallery' }).first().click(),
+    ]);
+    await chooser.setFiles('e2e/assets/photo.png');
+    await expect(page.getByRole('button', { name: 'View image 1', exact: true })).toBeVisible({ timeout: 15_000 });
+
     await page.getByRole('button', { name: 'Next' }).click();
 
     // Q2 numeric: attach control present too
@@ -80,6 +99,9 @@ test('student sees attach controls on typed answers and submits', async ({ brows
 });
 
 test('teacher reviews the typed answers', async ({ page }) => {
+  await page.route('https://iili.io/e2e-answer.png', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', path: 'e2e/assets/photo.png' }),
+  );
   await signIn(page, run.teacherEmail);
   await page.goto(`/teacher/exams/${run.examId}/results`);
   await expect(page.getByText(`@${run.studentUsername}`).first()).toBeVisible({ timeout: 30_000 });
@@ -87,4 +109,22 @@ test('teacher reviews the typed answers', async ({ page }) => {
   await page.waitForURL(/\/results\/[^/]+$/, { timeout: 30_000 });
   await expect(page.getByText('Student answer').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Dhaka').first()).toBeVisible();
+
+  // The attached photo opens the full-screen viewer ABOVE the sidebar (no overlap).
+  await page.getByRole('button', { name: 'View submitted photo 1 of 1' }).first().click();
+  const viewer = page.getByRole('dialog', { name: 'Image viewer' });
+  await expect(viewer).toBeVisible();
+  const coversSidebar = await page.evaluate(() => {
+    const el = document.elementFromPoint(20, 300);
+    return !!el && !!el.closest('[aria-label="Image viewer"]');
+  });
+  expect(coversSidebar, 'lightbox must paint above the sidebar').toBe(true);
+  await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(viewer).toBeHidden();
+
+  // Marking wrong is an explicit, labelled action and updates the verdict live.
+  await page.getByRole('button', { name: 'Mark wrong — no marks' }).first().click();
+  await expect(page.getByText('Incorrect', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Save marks' }).first().click();
+  await expect(page.getByText(/Marks saved/).first()).toBeVisible({ timeout: 30_000 });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, CircleAlert, Minus } from 'lucide-react';
+import { Check, CircleAlert, X } from 'lucide-react';
 import type { Answer, AnswerKey, Question, QuestionResult, ReviewEntry, Verdict } from '@shared/types';
 import { parseFillSegments } from '@shared/questions';
 import { cn } from '@/lib/cn';
@@ -7,7 +7,11 @@ import { formatMarks } from '@/lib/format';
 import { LETTERS, AnimatedMarks, VerdictBadge, typeLabel, QuestionImages, RichText } from './parts';
 import { Input, Textarea } from '../ui/Field';
 import { HotspotCanvas } from './HotspotCanvas';
-import { isNative } from '@/platform';
+import { useLightbox } from '../ui/Lightbox';
+
+/** Same rule as the server's applyReview: full = correct, zero = wrong, between = partial. */
+const verdictForMarks = (awarded: number, max: number): Verdict =>
+  max > 0 && awarded >= max ? 'correct' : awarded <= 0 ? 'wrong' : 'partial';
 
 export interface AnswerReviewProps {
   question: Question;
@@ -64,12 +68,12 @@ export function describeAnswer(q: Question, a: Answer | undefined): string {
   }
 }
 
-function AnswerPhotos({ images, onImage }: { images: string[]; onImage: (src: string) => void }) {
+function AnswerPhotos({ images, onOpen }: { images: string[]; onOpen: (images: string[], index: number) => void }) {
   if (images.length === 0) return null;
   return (
     <div className="mt-2 flex flex-wrap gap-2">
-      {images.map((src) => (
-        <button key={src} type="button" onClick={() => onImage(src)} className="size-20 overflow-hidden rounded-lg border border-line transition-transform duration-200 hover:scale-[1.03]">
+      {images.map((src, index) => (
+        <button key={src} type="button" onClick={() => onOpen(images, index)} aria-label={`View submitted photo ${index + 1} of ${images.length}`} className="size-20 cursor-pointer overflow-hidden rounded-lg border border-line transition-transform duration-200 hover:scale-[1.03]">
           <img src={src} alt="Submitted photo" loading="lazy" className="size-full object-cover" />
         </button>
       ))}
@@ -84,24 +88,42 @@ function AnswerPhotos({ images, onImage }: { images: string[]; onImage: (src: st
 export function AnswerReview({ question: q, answerKey: key, answer, result, comment, onReview, disabled }: AnswerReviewProps) {
   const [awarded, setAwarded] = useState(String(result?.awarded ?? 0));
   const [note, setNote] = useState(comment ?? '');
+  const [touched, setTouched] = useState(false);
   const verdict: Verdict = result?.verdict ?? 'unanswered';
   const grading = !!onReview;
   const manual = key?.kind === 'manual' || (key?.kind === 'text' && key.accepted.length === 0) || (key?.kind === 'hotspot' && key.manual);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const openLightbox = useLightbox((s) => s.open);
 
   useEffect(() => {
     setAwarded(String(result?.awarded ?? 0));
+    setTouched(false);
   }, [result?.awarded]);
 
   const commit = (nextMarks: string, nextNote: string) => {
     const value = Number(nextMarks);
+    setTouched(true);
     onReview?.({ awarded: Number.isFinite(value) ? Math.min(q.marks, Math.max(0, value)) : 0, comment: nextNote });
   };
 
-  const ring = verdict === 'correct' ? 'border-success/50' : verdict === 'wrong' ? 'border-danger/40' : verdict === 'partial' ? 'border-warning/50' : 'border-line';
+  // While marking, reflect the teacher's unsaved choice immediately (badge + card ring).
+  const marksNum = Number(awarded);
+  const shownVerdict: Verdict =
+    grading && touched && Number.isFinite(marksNum) ? verdictForMarks(Math.min(q.marks, Math.max(0, marksNum)), q.marks) : verdict;
+  const activeKind =
+    grading && touched && Number.isFinite(marksNum)
+      ? q.marks > 0 && marksNum >= q.marks
+        ? 'correct'
+        : marksNum <= 0
+          ? 'wrong'
+          : marksNum === q.marks / 2
+            ? 'half'
+            : null
+      : null;
+
+  const ring = shownVerdict === 'correct' ? 'border-success/50' : shownVerdict === 'wrong' ? 'border-danger/40' : shownVerdict === 'partial' ? 'border-warning/50' : 'border-line';
 
   return (
-    <div className={cn('rounded-xl border bg-surface p-4 transition-colors duration-300 sm:p-5', ring, isNative && photo && 'pb-24')}>
+    <div className={cn('rounded-xl border bg-surface p-4 transition-colors duration-300 sm:p-5', ring)}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="mb-1 text-xs font-medium text-muted">{typeLabel(q)}</p>
@@ -109,7 +131,7 @@ export function AnswerReview({ question: q, answerKey: key, answer, result, comm
           <QuestionImages images={q.images} className="mt-3" />
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <VerdictBadge verdict={verdict} />
+          <VerdictBadge verdict={shownVerdict} />
           {result && <AnimatedMarks awarded={result.awarded} max={result.max} className="text-base" />}
         </div>
       </header>
@@ -118,7 +140,7 @@ export function AnswerReview({ question: q, answerKey: key, answer, result, comm
         {/* ── student's answer ── */}
         <section className="rounded-lg border border-line bg-surface-2/50 p-3.5">
           {label(grading ? 'Student answer' : 'Your answer', 'muted')}
-          <AnswerBody question={q} answer={answer} onPhoto={setPhoto} />
+          <AnswerBody question={q} answer={answer} onOpen={openLightbox} />
         </section>
 
         {/* ── correct answer / model answer ── */}
@@ -148,17 +170,38 @@ export function AnswerReview({ question: q, answerKey: key, answer, result, comm
                 }}
                 className="h-10 font-semibold tabular"
               />
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {q.marks > 0 && (
                   <>
-                    <button type="button" disabled={disabled} onClick={() => { setAwarded(String(q.marks)); commit(String(q.marks), note); }} className="grid size-8 place-items-center rounded-md border border-line text-success hover:bg-success-soft" aria-label="Full marks">
-                      <Check className="size-4" />
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => { setAwarded(String(q.marks)); commit(String(q.marks), note); }}
+                      aria-label="Mark correct — full marks"
+                      aria-pressed={activeKind === 'correct'}
+                      className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors duration-150', activeKind === 'correct' ? 'border-success/60 bg-success-soft text-success' : 'border-line text-success hover:bg-success-soft')}
+                    >
+                      <Check className="size-3.5" aria-hidden /> Correct
                     </button>
-                    <button type="button" disabled={disabled} onClick={() => { setAwarded(String(q.marks / 2)); commit(String(q.marks / 2), note); }} className="rounded-md border border-line px-2 text-xs font-semibold text-foreground hover:bg-surface-2" aria-label="Half marks">
-                      ½
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => { setAwarded(String(q.marks / 2)); commit(String(q.marks / 2), note); }}
+                      aria-label="Half marks"
+                      aria-pressed={activeKind === 'half'}
+                      className={cn('inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border px-2.5 text-xs font-semibold transition-colors duration-150', activeKind === 'half' ? 'border-warning/60 bg-warning-soft text-warning' : 'border-line text-foreground hover:bg-surface-2')}
+                    >
+                      ½ Half
                     </button>
-                    <button type="button" disabled={disabled} onClick={() => { setAwarded('0'); commit('0', note); }} className="grid size-8 place-items-center rounded-md border border-line text-danger hover:bg-danger-soft" aria-label="No marks">
-                      <Minus className="size-4" />
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => { setAwarded('0'); commit('0', note); }}
+                      aria-label="Mark wrong — no marks"
+                      aria-pressed={activeKind === 'wrong'}
+                      className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors duration-150', activeKind === 'wrong' ? 'border-danger/60 bg-danger-soft text-danger' : 'border-line text-danger hover:bg-danger-soft')}
+                    >
+                      <X className="size-3.5" aria-hidden /> Wrong
                     </button>
                   </>
                 )}
@@ -178,7 +221,11 @@ export function AnswerReview({ question: q, answerKey: key, answer, result, comm
               maxLength={2000}
               value={note}
               disabled={disabled}
-              onBlur={(e) => commit(awarded, e.target.value)}
+              onBlur={(e) => {
+                // Only commit when the note actually changed, so merely focusing and
+                // leaving an empty comment box never records a marking decision.
+                if (e.target.value !== (comment ?? '')) commit(awarded, e.target.value);
+              }}
               onChange={(e) => setNote(e.target.value)}
               placeholder="What was good, what to improve…"
             />
@@ -192,17 +239,11 @@ export function AnswerReview({ question: q, answerKey: key, answer, result, comm
           {comment}
         </p>
       )}
-
-      {photo && (
-        <div className="fixed inset-0 z-[96] grid place-items-center bg-black/90 p-4" onClick={() => setPhoto(null)} role="dialog" aria-modal="true" aria-label="Submitted photo">
-          <img src={photo} alt="Submitted photo" className="max-h-full max-w-full rounded-lg object-contain" />
-        </div>
-      )}
     </div>
   );
 }
 
-function AnswerBody({ question: q, answer, onPhoto }: { question: Question; answer: Answer | undefined; onPhoto: (src: string) => void }) {
+function AnswerBody({ question: q, answer, onOpen }: { question: Question; answer: Answer | undefined; onOpen: (images: string[], index: number) => void }) {
   if (!answer) return <p className="text-sm text-muted">Not answered</p>;
 
   if ((q.type === 'mcq' || q.type === 'multi') && answer.kind === 'choice') {
@@ -232,7 +273,7 @@ function AnswerBody({ question: q, answer, onPhoto }: { question: Question; answ
     return (
       <>
         {answer.kind === 'long' ? <p className="rich-text text-sm leading-6 text-foreground">{answer.text || <span className="text-muted">No written answer</span>}</p> : null}
-        <AnswerPhotos images={answer.images} onImage={onPhoto} />
+        <AnswerPhotos images={answer.images} onOpen={onOpen} />
       </>
     );
   }
@@ -250,7 +291,7 @@ function AnswerBody({ question: q, answer, onPhoto }: { question: Question; answ
             ),
           )}
         </p>
-        <AnswerPhotos images={answer.images ?? []} onImage={onPhoto} />
+        <AnswerPhotos images={answer.images ?? []} onOpen={onOpen} />
       </>
     );
   }
@@ -258,7 +299,7 @@ function AnswerBody({ question: q, answer, onPhoto }: { question: Question; answ
     return (
       <>
         <p className="rich-text text-sm leading-6 whitespace-pre-wrap text-foreground">{answer.text || <span className="text-muted">No written answer</span>}</p>
-        <AnswerPhotos images={answer.images ?? []} onImage={onPhoto} />
+        <AnswerPhotos images={answer.images ?? []} onOpen={onOpen} />
       </>
     );
   }

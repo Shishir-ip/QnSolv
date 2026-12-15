@@ -19,6 +19,9 @@ export function verdictForMarks(awarded: number, max: number): Verdict {
 /** Whether a draft entry would change what is stored (and so must be sent to the server). */
 export function isChanged(sub: Submission, questionId: string, entry: ReviewEntry): boolean {
   const base = baseEntry(sub, questionId);
+  // A pending (hand-marked) question has no decision yet: any teacher entry — even
+  // "Wrong" / 0, which equals the placeholder awarded — finalises it and must be saved.
+  if (sub.grading?.perQuestion[questionId]?.verdict === 'pending') return true;
   return entry.awarded !== base.awarded || entry.comment !== base.comment;
 }
 

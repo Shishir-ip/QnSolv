@@ -68,7 +68,7 @@ export function UpdateBadge() {
         exit={reduceMotion ? undefined : { opacity: 0, y: 16 }}
         transition={{ duration: 0.25, ease: 'easeOut' }}
         role="status"
-        className="fixed inset-x-3 bottom-20 z-50 mx-auto max-w-md rounded-xl border border-line bg-surface p-3.5 shadow-float lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-96"
+        className="pointer-events-none fixed inset-x-3 bottom-40 z-50 mx-auto max-w-md rounded-xl border border-line bg-surface p-3.5 shadow-float lg:inset-x-auto lg:right-6 lg:bottom-24 lg:w-96"
       >
         <div className="flex items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-ink text-ink-foreground [&_svg]:size-4">
@@ -90,17 +90,17 @@ export function UpdateBadge() {
             {phase === 'installing' && <p className="mt-2 text-xs text-muted">Opening the installer…</p>}
             {!busy && (
               <div className="mt-2.5 flex items-center gap-2">
-                <Button size="sm" onClick={() => void startUpdate()}>
+                <Button size="sm" onClick={() => void startUpdate()} className="pointer-events-auto">
                   {isNative ? 'Update now' : 'Get the update'}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={dismiss} className="text-muted">
+                <Button size="sm" variant="ghost" onClick={dismiss} className="pointer-events-auto text-muted">
                   Later
                 </Button>
               </div>
             )}
           </div>
           {!busy && (
-            <IconButton size="icon-sm" aria-label="Dismiss update notice" onClick={dismiss} className="shrink-0 text-muted hover:text-foreground">
+            <IconButton size="icon-sm" aria-label="Dismiss update notice" onClick={dismiss} className="pointer-events-auto shrink-0 text-muted hover:text-foreground">
               <X />
             </IconButton>
           )}

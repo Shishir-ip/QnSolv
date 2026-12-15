@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { IconButton } from './Button';
@@ -32,7 +33,9 @@ export function Lightbox() {
   const open = images.length > 0;
   const current = images[index];
 
-  return (
+  // Portaled to <body> so no ancestor stacking context (shell sidebar, page
+  // transitions) can ever paint above the full-screen viewer.
+  return createPortal(
     <AnimatePresence>
       {open && current && (
         <motion.div
@@ -92,6 +95,7 @@ export function Lightbox() {
           </div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
