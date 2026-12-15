@@ -1,0 +1,320 @@
+/**
+ * Runtime validation (zod). The server never trusts a request body or a stored document
+ * that has not passed through one of these schemas; the app reuses the same schemas
+ * in forms so both sides agree on every limit.
+ */
+import { z } from 'zod';
+import { LIMITS } from './constants';
+
+/* ───────────────────────── primitives ───────────────────────── */
+
+/** Hosts whose images QnSolv is willing to display or store. */
+export const IMAGE_HOSTS = ['iili.io', 'freeimage.host'] as const;
+const AVATAR_HOSTS = ['lh3.googleusercontent.com'] as const;
+
+export function isTrustedImageUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase();
+  return (
+    [...IMAGE_HOSTS, ...AVATAR_HOSTS].some((allowed) => host === allowed || host.endsWith(`.${allowed}`)) &&
+    !parsed.username &&
+    !parsed.password
+  );
+}
+
+const text = (max: number) => z.string().max(max);
+const idField = z.string().min(1).max(64);
+const timestamp = z.number().int().nonnegative().max(8.64e15);
+const marks = z.number().min(0).max(LIMITS.maxMarks);
+
+export const imageUrl = z
+  .url()
+  .max(2048)
+  .refine(isTrustedImageUrl, { message: 'Image must come from the QnSolv image host' });
+
+const imageList = z.array(imageUrl).max(LIMITS.maxImagesPerQuestion);
+const explanation = text(LIMITS.maxExplanationLength);
+
+export const examIdSchema = z.string().regex(/^[a-z0-9]{10,32}$/, 'Invalid exam id');
+export const uidSchema = z.string().min(20).max(128).regex(/^[A-Za-z0-9-]+$/, 'Invalid user id');
+export const submissionIdSchema = z
+  .string()
+  .regex(/^[a-z0-9]{10,32}_[A-Za-z0-9-]{20,128}_\d{1,3}$/, 'Invalid submission id');
+
+/* ───────────────────────── questions ───────────────────────── */
+
+const optionSchema = z.object({
+  id: idField,
+  text: text(500),
+  image: imageUrl.nullable(),
+});
+
+const questionCore = {
+  id: idField,
+  statement: text(LIMITS.maxStatementLength),
+  images: imageList,
+  marks,
+  negativeMarks: marks.nullable(),
+  required: z.boolean(),
+  parentId: idField.nullable(),
+  order: z.number().int().min(0).max(5000),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+};
+
+const columns = z.union([z.literal(1), z.literal(2)]);
+
+export const questionSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...questionCore,
+    type: z.literal('mcq'),
+    options: z.array(optionSchema).min(LIMITS.minOptions).max(LIMITS.maxOptions),
+    display: z.enum(['list', 'dropdown']),
+    columns,
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('multi'),
+    options: z.array(optionSchema).min(LIMITS.minOptions).max(LIMITS.maxOptions),
+    columns,
+    scoring: z.enum(['all', 'partial', 'partialNoPenalty']),
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('boolean'),
+    trueLabel: text(60),
+    falseLabel: text(60),
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('short'),
+    maxChars: z.number().int().min(10).max(LIMITS.maxAnswerTextLength),
+    lines: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('long'),
+    maxChars: z.number().int().min(10).max(LIMITS.maxAnswerTextLength),
+    minWords: z.number().int().min(0).max(5000),
+    allowImages: z.boolean(),
+    maxImages: z.number().int().min(1).max(LIMITS.maxUploadImagesAnswer),
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('upload'),
+    maxImages: z.number().int().min(1).max(LIMITS.maxUploadImagesAnswer),
+  }),
+  z.object({ ...questionCore, type: z.literal('fill') }),
+  z.object({ ...questionCore, type: z.literal('numeric'), unit: text(30) }),
+  z.object({
+    ...questionCore,
+    type: z.literal('match'),
+    left: z.array(optionSchema).min(2).max(LIMITS.maxMatchPairs),
+    right: z.array(optionSchema).min(2).max(LIMITS.maxMatchPairs),
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('order'),
+    items: z.array(optionSchema).min(2).max(LIMITS.maxMatchPairs),
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('matrix'),
+    rows: z.array(optionSchema).min(1).max(LIMITS.maxMatrixRows),
+    columns: z.array(optionSchema).min(2).max(LIMITS.maxMatrixColumns),
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('hotspot'),
+    image: imageUrl,
+    spots: z.number().int().min(1).max(LIMITS.maxHotspotSpots),
+  }),
+  z.object({
+    ...questionCore,
+    type: z.literal('passage'),
+    passage: text(LIMITS.maxPassageLength),
+    passageImages: imageList,
+    children: z.array(idField).min(1).max(60),
+  }),
+]);
+
+export type QuestionInput = z.infer<typeof questionSchema>;
+
+/* ───────────────────────── answer keys ───────────────────────── */
+
+const point = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  r: z.number().min(0).max(2),
+});
+
+export const answerKeyEntrySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('choice'), optionIds: z.array(idField).min(1).max(LIMITS.maxOptions), explanation }),
+  z.object({ kind: z.literal('boolean'), value: z.boolean(), explanation }),
+  z.object({
+    kind: z.literal('text'),
+    accepted: z.array(text(500)).max(LIMITS.maxAcceptedAnswers),
+    caseSensitive: z.boolean(),
+    modelAnswer: text(LIMITS.maxModelAnswerLength),
+    explanation,
+  }),
+  z.object({ kind: z.literal('manual'), modelAnswer: text(LIMITS.maxModelAnswerLength), explanation }),
+  z.object({
+    kind: z.literal('fill'),
+    blanks: z.array(z.array(text(500)).max(LIMITS.maxAcceptedAnswers)).max(100),
+    explanation,
+  }),
+  z.object({ kind: z.literal('numeric'), value: z.number().finite(), tolerance: z.number().min(0).max(1e12), explanation }),
+  z.object({ kind: z.literal('match'), pairs: z.record(idField, idField), explanation }),
+  z.object({
+    kind: z.literal('order'),
+    itemIds: z.array(idField).min(1).max(LIMITS.maxMatchPairs),
+    partial: z.boolean(),
+    explanation,
+  }),
+  z.object({ kind: z.literal('matrix'), rows: z.record(idField, idField), explanation }),
+  z.object({
+    kind: z.literal('hotspot'),
+    points: z.array(point).max(LIMITS.maxHotspotSpots),
+    manual: z.boolean(),
+    explanation,
+  }),
+  z.object({ kind: z.literal('composite'), explanation }),
+]);
+
+export const answerKeyDocSchema = z.object({
+  ownerUid: uidSchema,
+  answers: z.record(idField, answerKeyEntrySchema),
+  updatedAt: timestamp,
+});
+
+/* ───────────────────────── student answers ───────────────────────── */
+
+const answerImageList = z.array(imageUrl).max(LIMITS.maxUploadImagesAnswer);
+const answerPoint = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });
+
+export const answerSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('choice'), optionIds: z.array(idField).min(1).max(LIMITS.maxOptions) }),
+  z.object({ kind: z.literal('boolean'), value: z.boolean() }),
+  z.object({ kind: z.literal('text'), text: text(LIMITS.maxAnswerTextLength) }),
+  z.object({ kind: z.literal('long'), text: text(LIMITS.maxAnswerTextLength), images: answerImageList }),
+  z.object({ kind: z.literal('upload'), images: answerImageList.min(1) }),
+  z.object({ kind: z.literal('fill'), blanks: z.array(text(2000)).max(100) }),
+  z.object({ kind: z.literal('numeric'), value: z.number().finite().nullable(), text: text(200) }),
+  z.object({ kind: z.literal('match'), pairs: z.record(idField, idField) }),
+  z.object({ kind: z.literal('order'), itemIds: z.array(idField).min(1).max(LIMITS.maxMatchPairs) }),
+  z.object({ kind: z.literal('matrix'), rows: z.record(idField, idField) }),
+  z.object({ kind: z.literal('hotspot'), points: z.array(answerPoint).min(1).max(LIMITS.maxHotspotSpots) }),
+  z.object({ kind: z.literal('composite') }),
+]);
+
+export type AnswerInput = z.infer<typeof answerSchema>;
+export const answerMapSchema = z.record(idField, answerSchema);
+
+export const reviewEntrySchema = z.object({
+  awarded: marks,
+  comment: text(LIMITS.maxExplanationLength),
+});
+export const reviewMapSchema = z.record(idField, reviewEntrySchema);
+
+/* ───────────────────────── exams ───────────────────────── */
+
+export const examSettingsSchema = z.object({
+  durationSec: z.number().int().min(LIMITS.minDurationSec).max(LIMITS.maxDurationSec).nullable(),
+  startsAt: timestamp.nullable(),
+  deadlineAt: timestamp.nullable(),
+  showAnswers: z.enum(['afterFinish', 'afterDeadline', 'afterReview', 'never']),
+  shuffleQuestions: z.boolean(),
+  shuffleOptions: z.boolean(),
+  attempts: z.number().int().min(1).max(LIMITS.maxAttempts),
+  negativeMarks: marks,
+  showScore: z.boolean(),
+  leaderboard: z.enum(['off', 'immediate', 'afterDeadline']),
+  requirePassword: z.boolean(),
+  linkSharing: z.boolean(),
+  confirmSubmit: z.boolean(),
+  showQuestionMarks: z.boolean(),
+  instructions: text(LIMITS.maxInstructionsLength),
+  passPercent: z.number().min(0).max(100),
+  randomSubset: z.number().int().min(1).max(LIMITS.maxQuestionsPerExam).nullable(),
+  integrityPledge: z.boolean(),
+});
+
+export const examSchema = z.object({
+  ownerUid: uidSchema,
+  title: text(LIMITS.maxTitleLength).refine((v) => v.trim().length > 0, 'Title is required'),
+  subject: text(LIMITS.maxSubjectLength),
+  description: text(LIMITS.maxDescriptionLength),
+  status: z.enum(['draft', 'published', 'archived']),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  publishedAt: timestamp.nullable(),
+  settings: examSettingsSchema,
+  totalMarks: z.number().min(0),
+  questionCount: z.number().int().min(0),
+  coverImage: imageUrl.nullable(),
+});
+
+/* ───────────────────────── API request bodies ───────────────────────── */
+
+const bodyExamId = z.object({ examId: examIdSchema });
+
+export const startAttemptBody = z.object({ examId: examIdSchema, pledged: z.boolean().optional() });
+export const finishAttemptBody = z.object({ submissionId: submissionIdSchema });
+export const publishBody = bodyExamId;
+export const syncBody = bodyExamId;
+export const finalizeBody = bodyExamId;
+export const deleteExamBody = bodyExamId;
+
+const uidList = z.array(uidSchema).min(1).max(500);
+export const assignBody = z.object({ examId: examIdSchema, uids: uidList });
+export const unassignBody = z.object({ examId: examIdSchema, uids: uidList });
+export const rosterAddBody = z.object({ uids: uidList });
+export const rosterRemoveBody = z.object({ uids: z.array(uidSchema).min(1).max(500) });
+
+const passwordValue = z
+  .string()
+  .min(LIMITS.minPasswordLength)
+  .max(LIMITS.maxPasswordLength);
+export const examPasswordBody = z.object({ examId: examIdSchema, password: passwordValue.nullable() });
+export const linkJoinBody = z.object({
+  examId: examIdSchema,
+  password: z.string().max(LIMITS.maxPasswordLength).optional(),
+});
+
+export const exceptionBody = z.object({
+  examId: examIdSchema,
+  uid: uidSchema,
+  extraAttempts: z.number().int().min(0).max(20).optional(),
+  extraTimeSec: z.number().int().min(0).max(24 * 60 * 60).optional(),
+  extendedDeadlineAt: timestamp.nullable().optional(),
+  note: text(300).optional(),
+});
+export const remindBody = bodyExamId;
+
+export const reviewBody = z.object({ submissionId: submissionIdSchema, review: reviewMapSchema });
+
+export const broadcastBody = z.object({
+  title: text(120).refine((v) => v.trim().length > 0, 'Title is required'),
+  body: text(1000).refine((v) => v.trim().length > 0, 'Message is required'),
+  audience: z.enum(['all', 'students', 'teachers']).optional(),
+});
+
+export const deleteAccountBody = z.object({ confirm: z.literal('DELETE') });
+
+export const onboardBody = z.object({
+  role: z.enum(['student', 'teacher']),
+  name: z.string().trim().min(1).max(60),
+  username: z.string().trim().min(1).max(40),
+});
+
+export const profileBody = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  photoURL: z.url().max(2048).nullable().optional(),
+});

@@ -1,0 +1,192 @@
+/**
+ * Request / response shapes for every QnSolv API function.
+ *
+ * All endpoints except `config`, `releases/latest` and `me` require
+ * `Authorization: Bearer <Firebase ID token>`. Errors always have the shape
+ * `{ error: { code: string; message: string } }`.
+ *
+ * Client usage:  `apiPost<PublishResponse>('/api/exams/publish', { examId })`
+ */
+
+import type { ExamException, GradingSummary, Role, SubmissionStatus, UserRecord } from './types';
+
+/* ───────────── account ───────────── */
+
+export interface MeResponse {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  role: Role | null;
+  name: string | null;
+  username: string | null;
+  isAdmin: boolean;
+  onboarded: boolean;
+}
+
+export interface ConfigResponse {
+  appName: string;
+  version: string;
+  appUrl: string;
+  /** Builds older than this are asked to update. */
+  minSupportedVersion: string;
+  maintenance: boolean;
+  githubRepo: string;
+  /** Public Firebase web-app identifiers (never secrets), used by the push service worker. */
+  firebase: { apiKey: string; authDomain: string; projectId: string; messagingSenderId: string; appId: string };
+}
+
+/* ───────────── uploads ───────────── */
+
+export interface UploadResponse {
+  url: string;
+  viewerUrl: string | null;
+  thumbUrl: string | null;
+  width: number | null;
+  height: number | null;
+  size: number;
+  filename: string;
+}
+
+/* ───────────── exams ───────────── */
+
+export interface PublishResponse {
+  ok: true;
+  questionCount: number;
+  totalMarks: number;
+  /** Students who already had access and were notified about the update. */
+  notified: number;
+}
+
+export interface SyncResponse {
+  ok: true;
+  /** Inbox copies refreshed. */
+  updated: number;
+}
+
+export interface AssignResponse {
+  ok: true;
+  assigned: number;
+  /** How many of those students had already been added to the roster by this call. */
+  notified: number;
+}
+
+export interface UnassignResponse {
+  ok: true;
+  removed: number;
+}
+
+export interface PasswordResponse {
+  ok: true;
+  hasPassword: boolean;
+}
+
+export interface DeleteExamResponse {
+  ok: true;
+}
+
+export interface FinalizeResponse {
+  ok: true;
+  /** Attempts that were still open past their deadline and have now been auto-submitted. */
+  finalized: number;
+}
+
+export interface ExceptionResponse {
+  ok: true;
+  exception: ExamException;
+}
+
+export interface RemindResponse {
+  ok: true;
+  reminded: number;
+}
+
+/* ───────────── links & attempts ───────────── */
+
+export interface LinkJoinResponse {
+  ok: true;
+  examId: string;
+}
+
+export interface StartAttemptResponse {
+  submissionId: string;
+  /** Server time when the clock started (epoch ms). */
+  startedAt: number;
+  /** Server time when the attempt ends, or null for an untimed exam. */
+  endsAt: number | null;
+  durationSec: number | null;
+  /** Question ids in the order this student sees them. */
+  order: string[];
+  /** Per question, the display order of options / items. */
+  optionOrders: Record<string, string[]>;
+}
+
+export interface FinishAttemptResponse {
+  ok: true;
+  submissionId: string;
+  status: SubmissionStatus;
+  grading: GradingSummary;
+  /** Whether the student may see correct answers and their marked responses right now. */
+  answersVisible: boolean;
+  /** True when the attempt was closed by the server because time ran out. */
+  autoSubmitted: boolean;
+}
+
+export interface ReviewResponse {
+  ok: true;
+  submissionId: string;
+  grading: GradingSummary;
+}
+
+/* ───────────── roster ───────────── */
+
+export interface RosterResponse {
+  ok: true;
+  added: number;
+}
+
+export interface RosterRemoveResponse {
+  ok: true;
+  removed: number;
+}
+
+/* ───────────── releases ───────────── */
+
+export interface LatestReleaseResponse {
+  version: string;
+  notes: string;
+  publishedAt: number;
+  apkUrl: string | null;
+  apkSize: number | null;
+  pageUrl: string;
+}
+
+/* ───────────── admin ───────────── */
+
+export interface AdminStatsResponse {
+  users: { total: number; students: number; teachers: number; unverified: number };
+  active: { today: number; week: number; month: number };
+  content: { exams: number; publishedExams: number; submissions: number; questions: number };
+  signups: Array<{ day: string; count: number }>;
+  versions: Array<{ version: string; count: number }>;
+  recentUsers: Array<{ uid: string; name: string; email: string | null; role: Role | null; createdAt: number }>;
+  generatedAt: number;
+}
+
+export interface BroadcastResponse {
+  ok: true;
+  sent: number;
+}
+
+export interface DeleteAccountResponse {
+  ok: true;
+}
+
+export interface OnboardResponse {
+  ok: true;
+  user: UserRecord;
+}
+
+export interface ProfileResponse {
+  ok: true;
+  user: UserRecord;
+}

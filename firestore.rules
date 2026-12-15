@@ -1,0 +1,302 @@
+// QnSolv Firestore security rules.
+//
+// Principles
+//   1. Deny by default. Anything not explicitly allowed is closed.
+//   2. Correct answers live in ONE document per exam and are released only when the
+//      teacher's "show answers" policy says so. Question documents can never hold answers.
+//   3. The server (Admin SDK) is the only writer for anything that must be trusted:
+//      starting/grading attempts, access grants, notifications, passwords.
+//   4. Students write answers directly — and only while the server-side clock says the
+//      attempt is still open, and only to answer fields.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ───────────── helpers ───────────── */
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function self() {
+      return request.auth.uid;
+    }
+    function isSelf(id) {
+      return signedIn() && self() == id;
+    }
+    function userDoc(id) {
+      return get(/databases/$(database)/documents/users/$(id));
+    }
+    function examDoc(id) {
+      return get(/databases/$(database)/documents/exams/$(id));
+    }
+    function ownsExam(id) {
+      return signedIn() && examDoc(id).data.ownerUid == self();
+    }
+    function isTeacher() {
+      return signedIn() && userDoc(self()).data.role == 'teacher';
+    }
+
+    function validSettings(s) {
+      return s is map
+        && s.theme in ['system', 'light', 'dark']
+        && s.pushNotifications is bool
+        && s.haptics is bool
+        && s.reduceMotion is bool;
+    }
+    function validPlatform(p) {
+      return p in ['web', 'android', 'ios'];
+    }
+    function recentTime(t) {
+      return t is number
+        && t >= request.time.toMillis() - 600000
+        && t <= request.time.toMillis() + 300000;
+    }
+
+    // Field names that would reveal an answer if they ever appeared on a question document.
+    function leaksAnswers(q) {
+      return q.keys().hasAny([
+        'correct', 'answer', 'answers', 'key', 'modelAnswer', 'explanation', 'accepted',
+        'solution', 'correctOption', 'correctOptionId', 'correctOptionIds', 'pairs', 'rows',
+        'blanks', 'optionIds', 'value', 'points', 'answerKey'
+      ]);
+    }
+
+    // Clients may only touch their own preferences and activity bookkeeping. Identity
+    // (role, name, username, public id) is written by the server, which checks uniqueness
+    // in a transaction — rules cannot cross-check documents inside one client batch.
+    function userPrefsUpdate(after) {
+      return validSettings(after.settings)
+        && after.lastActiveAt is number
+        && validPlatform(after.platform)
+        && after.appVersion is string && after.appVersion.size() <= 20;
+    }
+
+    function validNewExam(d, id) {
+      return d.id == id
+        && d.ownerUid == self()
+        && d.status == 'draft'
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.subject is string && d.subject.size() <= 60
+        && d.description is string && d.description.size() <= 1200
+        && d.settings is map
+        && d.totalMarks == 0
+        && d.questionCount == 0
+        && d.publishedAt == null
+        && recentTime(d.createdAt)
+        && d.updatedAt is number;
+    }
+
+    function examUpdateAllowed(before, after) {
+      return after.ownerUid == before.ownerUid
+        && after.id == before.id
+        && after.createdAt == before.createdAt
+        && after.status in ['draft', 'published', 'archived']
+        && after.settings is map
+        && after.title is string && after.title.size() >= 1 && after.title.size() <= 120;
+    }
+
+    function validToken(d, owner) {
+      return d.uid == owner
+        && d.token is string && d.token.size() >= 20 && d.token.size() <= 4096
+        && validPlatform(d.platform)
+        && d.createdAt is number;
+    }
+
+    /* ───────────── users: private self record ───────────── */
+
+    match /users/{userId} {
+      allow get: if isSelf(userId);
+      allow list: if false;
+      allow create: if false; // created by the server when the account is set up
+      allow update: if isSelf(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['settings', 'lastActiveAt', 'appVersion', 'platform'])
+        && userPrefsUpdate(request.resource.data);
+      allow delete: if false;
+
+      // The student's exam list. Written by the server only.
+      match /inbox/{examId} {
+        allow read: if isSelf(userId);
+        allow write: if false;
+      }
+
+      // Device tokens for push notifications.
+      match /tokens/{tokenId} {
+        allow read: if isSelf(userId);
+        allow create: if isSelf(userId) && validToken(request.resource.data, userId);
+        allow update: if isSelf(userId) && validToken(request.resource.data, userId);
+        allow delete: if isSelf(userId);
+      }
+
+      // A teacher's saved students.
+      match /students/{studentId} {
+        allow read: if isSelf(userId);
+        allow write: if false;
+      }
+    }
+
+    /* ───────────── public identity, username & id claims ───────────── */
+    // Written only by the server, which guarantees one username / id per account.
+
+    match /profiles/{userId} {
+      allow get: if signedIn();
+      allow list: if signedIn() && (request.query.limit == null || request.query.limit <= 50);
+      allow write: if false;
+    }
+
+    match /usernames/{name} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /ids/{publicId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    /* ───────────── exams ───────────── */
+
+    // A student may study an exam when it is live and they hold an access grant.
+    function canStudy(examId) {
+      let exam = examDoc(examId).data;
+      return exam.status == 'published'
+        && exists(/databases/$(database)/documents/exams/$(examId)/access/$(self()));
+    }
+
+    // The single place the answer-release policy is enforced for students.
+    function answersReleased(examId) {
+      let exam = examDoc(examId).data;
+      let pointerPath = /databases/$(database)/documents/exams/$(examId)/attempts/$(self());
+      let finished = exists(pointerPath);
+      let status = get(pointerPath).data.status;
+      let mode = exam.settings.showAnswers;
+      return finished
+        && ((mode == 'afterFinish' && status in ['submitted', 'graded', 'expired'])
+          || (mode == 'afterDeadline' && exam.settings.deadlineAt is number && request.time.toMillis() > exam.settings.deadlineAt)
+          || (mode == 'afterReview' && status == 'graded'));
+    }
+
+    function leaderboardOpen(examId) {
+      let exam = examDoc(examId).data;
+      return exam.settings.leaderboard == 'immediate'
+        || (exam.settings.leaderboard == 'afterDeadline'
+            && exam.settings.deadlineAt is number
+            && request.time.toMillis() > exam.settings.deadlineAt);
+    }
+
+    match /exams/{examId} {
+      allow get: if signedIn() && (resource.data.ownerUid == self() || canStudy(examId));
+      allow list: if signedIn() && resource.data.ownerUid == self();
+      allow create: if isTeacher() && examId is string && examId.matches('^[a-z0-9]{10,32}$') && validNewExam(request.resource.data, examId);
+      allow update: if resource.data.ownerUid == self() && examUpdateAllowed(resource.data, request.resource.data);
+      allow delete: if false; // the server removes an exam with everything attached to it
+
+      // The only place correct answers exist.
+      match /meta/answerKey {
+        allow read: if signedIn() && (resource.data.ownerUid == self() || answersReleased(examId));
+        allow create: if ownsExam(examId)
+          && request.resource.data.ownerUid == self()
+          && request.resource.data.answers is map;
+        allow update: if resource.data.ownerUid == self()
+          && request.resource.data.ownerUid == self()
+          && request.resource.data.answers is map;
+        allow delete: if false;
+      }
+
+      // Question documents never contain answers; the key above does.
+      match /questions/{questionId} {
+        allow read: if signedIn() && (ownsExam(examId) || canStudy(examId));
+        allow create, update: if ownsExam(examId)
+          && request.resource.data.id == questionId
+          && request.resource.data.type is string
+          && request.resource.data.marks is number
+          && (request.resource.data.parentId == null || request.resource.data.parentId is string)
+          && !leaksAnswers(request.resource.data);
+        allow delete: if ownsExam(examId);
+      }
+
+      // Ranked results, written by the server.
+      match /meta/board {
+        allow read: if signedIn() && (ownsExam(examId) || (canStudy(examId) && leaderboardOpen(examId)));
+        allow write: if false;
+      }
+
+      // Who may take the exam. Teachers manage this through the server.
+      match /access/{studentId} {
+        allow get: if signedIn() && (studentId == self() || ownsExam(examId));
+        allow list: if ownsExam(examId);
+        allow write: if false;
+      }
+
+      // Latest attempt per student (the rules above read its status).
+      match /attempts/{studentId} {
+        allow get: if signedIn() && (studentId == self() || ownsExam(examId));
+        allow list: if ownsExam(examId);
+        allow write: if false;
+      }
+
+      // Individual accommodations (extra time / attempts), granted by the teacher via the server.
+      match /exceptions/{studentId} {
+        allow get: if signedIn() && (studentId == self() || ownsExam(examId));
+        allow list: if ownsExam(examId);
+        allow write: if false;
+      }
+
+      // Link password hash. Nobody but the server ever reads this.
+      match /private/{name} {
+        allow read, write: if false;
+      }
+    }
+
+    /* ───────────── attempts ───────────── */
+
+    // Students save answers straight from the app. The write is accepted only while the
+    // attempt is open according to Firestore's own clock — changing the phone's clock
+    // changes nothing — and only the answer-related fields may change.
+    function attemptOpen(s) {
+      return s.status == 'inProgress' && (s.endsAt == null || request.time.toMillis() <= s.endsAt + 2000);
+    }
+
+    function onlyAnswerFieldsChanged(before, after) {
+      return after.diff(before).affectedKeys().hasOnly(['answers', 'lastSavedAt', 'flagged', 'visibilityChanges'])
+        && after.flagged is list
+        && after.visibilityChanges is number
+        && after.visibilityChanges >= 0
+        && after.visibilityChanges <= 100000
+        && after.lastSavedAt is number;
+    }
+
+    match /submissions/{submissionId} {
+      allow get: if signedIn() && (resource.data.studentUid == self() || resource.data.ownerUid == self());
+      allow list: if signedIn() && (resource.data.studentUid == self() || resource.data.ownerUid == self());
+      allow create, delete: if false; // the server starts, grades and closes attempts
+      allow update: if resource.data.studentUid == self()
+        && attemptOpen(resource.data)
+        && onlyAnswerFieldsChanged(resource.data, request.resource.data);
+    }
+
+    /* ───────────── question bank (private to its owner) ───────────── */
+
+    match /bank/{userId}/items/{itemId} {
+      allow read, write: if isSelf(userId);
+    }
+
+    /* ───────────── notifications ───────────── */
+
+    match /notifications/{userId}/items/{noteId} {
+      allow read: if isSelf(userId);
+      allow create: if false;   // the server delivers notifications
+      allow update: if isSelf(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      allow delete: if isSelf(userId);
+    }
+
+    /* ───────────── server-only bookkeeping ───────────── */
+
+    match /ratelimits/{key} {
+      allow read, write: if false;
+    }
+  }
+}
