@@ -1,7 +1,7 @@
-import type { ApiRequest } from './types';
-import { ApiError, header } from './http';
-import { adminAuth, adminDb } from './firebase';
-import type { Role, UserRecord } from '../../shared/types';
+import type { ApiRequest } from './types.js';
+import { ApiError, header } from './http.js';
+import { adminAuth, adminDb } from './firebase.js';
+import type { Role, UserRecord } from '../../shared/types.js';
 
 export interface AuthedUser {
   uid: string;

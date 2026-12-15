@@ -1,5 +1,5 @@
-import type { Answer, AnswerKey, GradingSummary, Question, QuestionResult, Verdict, ReviewEntry } from './types';
-import { countBlanks, normalizeText, parseNumber } from './questions';
+import type { Answer, AnswerKey, GradingSummary, Question, QuestionResult, Verdict, ReviewEntry } from './types.js';
+import { countBlanks, normalizeText, parseNumber } from './questions.js';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;

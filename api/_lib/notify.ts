@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { adminDb, adminMessaging } from './firebase';
-import type { AppNotification } from '../../shared/types';
+import { adminDb, adminMessaging } from './firebase.js';
+import type { AppNotification } from '../../shared/types.js';
 
 export interface NotificationSpec {
   type: AppNotification['type'];

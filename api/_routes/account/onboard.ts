@@ -1,10 +1,10 @@
-import { authenticate } from '../../_lib/auth';
-import { clientInfo, onboardAccount } from '../../_lib/account';
-import { ApiError, requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { rateLimit } from '../../_lib/ratelimit';
-import { onboardBody as schema } from '../../../shared/validation';
-import type { OnboardResponse } from '../../../shared/api-contract';
+import { authenticate } from '../../_lib/auth.js';
+import { clientInfo, onboardAccount } from '../../_lib/account.js';
+import { ApiError, requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { rateLimit } from '../../_lib/ratelimit.js';
+import { onboardBody as schema } from '../../../shared/validation.js';
+import type { OnboardResponse } from '../../../shared/api-contract.js';
 
 /** POST /api/account/onboard — sets up the identity after the very first sign-in. */
 export default withApi(async (req, res) => {

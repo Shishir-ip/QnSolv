@@ -1,9 +1,9 @@
-import { authenticate } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { finishAttemptBody as schema } from '../../../shared/validation';
-import { finishAttempt } from '../../_lib/attempts';
-import type { FinishAttemptResponse } from '../../../shared/api-contract';
+import { authenticate } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { finishAttemptBody as schema } from '../../../shared/validation.js';
+import { finishAttempt } from '../../_lib/attempts.js';
+import type { FinishAttemptResponse } from '../../../shared/api-contract.js';
 
 /** POST /api/attempts/finish — closes the attempt, marks it on the server and returns the result. */
 export default withApi(async (req, res) => {

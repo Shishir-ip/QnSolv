@@ -1,5 +1,5 @@
-import { adminDb } from './firebase';
-import { ApiError } from './http';
+import { adminDb } from './firebase.js';
+import { ApiError } from './http.js';
 
 /**
  * Fixed-window counter kept in Firestore so the limit holds across all serverless

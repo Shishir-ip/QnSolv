@@ -1,5 +1,5 @@
-import { ApiError, requireMethod, withApi } from '../../_lib/http';
-import type { LatestReleaseResponse } from '../../../shared/api-contract';
+import { ApiError, requireMethod, withApi } from '../../_lib/http.js';
+import type { LatestReleaseResponse } from '../../../shared/api-contract.js';
 
 const TTL_MS = 5 * 60_000;
 let cache: { at: number; data: LatestReleaseResponse } | null = null;

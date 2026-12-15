@@ -1,8 +1,8 @@
-import type { PublicProfile, Role, UserRecord } from '../../shared/types';
-import { cleanName, DEFAULT_USER_SETTINGS, newPublicId, normalizeUsername, validateName, validateUsername } from '../../shared/account';
-import { adminAuth, adminDb } from './firebase';
-import { ApiError, badRequest, header, notFound } from './http';
-import type { ApiRequest } from './types';
+import type { PublicProfile, Role, UserRecord } from '../../shared/types.js';
+import { cleanName, DEFAULT_USER_SETTINGS, newPublicId, normalizeUsername, validateName, validateUsername } from '../../shared/account.js';
+import { adminAuth, adminDb } from './firebase.js';
+import { ApiError, badRequest, header, notFound } from './http.js';
+import type { ApiRequest } from './types.js';
 
 export interface ClientInfo {
   platform: 'web' | 'android' | 'ios';

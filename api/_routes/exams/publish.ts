@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { authenticate, requireTeacher } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { publishExam } from '../../_lib/publish';
-import { examIdSchema } from '../../../shared/validation';
-import type { PublishResponse } from '../../../shared/api-contract';
+import { authenticate, requireTeacher } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { publishExam } from '../../_lib/publish.js';
+import { examIdSchema } from '../../../shared/validation.js';
+import type { PublishResponse } from '../../../shared/api-contract.js';
 
 const schema = z.object({ examId: examIdSchema });
 

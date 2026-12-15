@@ -1,9 +1,9 @@
-import { authenticate, requireTeacher } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { reviewSubmission } from '../../_lib/attempts';
-import { reviewBody as schema } from '../../../shared/validation';
-import type { ReviewResponse } from '../../../shared/api-contract';
+import { authenticate, requireTeacher } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { reviewSubmission } from '../../_lib/attempts.js';
+import { reviewBody as schema } from '../../../shared/validation.js';
+import type { ReviewResponse } from '../../../shared/api-contract.js';
 
 /**
  * POST /api/grading/review — saves a teacher's marks for one attempt, recomputes the totals

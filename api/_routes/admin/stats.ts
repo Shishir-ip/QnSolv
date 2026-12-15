@@ -1,8 +1,8 @@
-import { authenticate, requireAdmin } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { adminDb } from '../../_lib/firebase';
-import type { AdminStatsResponse } from '../../../shared/api-contract';
-import type { Role } from '../../../shared/types';
+import { authenticate, requireAdmin } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { adminDb } from '../../_lib/firebase.js';
+import type { AdminStatsResponse } from '../../../shared/api-contract.js';
+import type { Role } from '../../../shared/types.js';
 
 const DAY = 86_400_000;
 

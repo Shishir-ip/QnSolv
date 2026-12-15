@@ -1,12 +1,12 @@
-import { authenticate, requireOnboarded } from '../../_lib/auth';
-import { ApiError, requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { rateLimit } from '../../_lib/ratelimit';
-import { adminAuth, adminDb } from '../../_lib/firebase';
-import { deleteExamData } from '../../_lib/exams';
-import { removeStudentFromBoard } from '../../_lib/attempts';
-import { deleteAccountBody as schema } from '../../../shared/validation';
-import type { DeleteAccountResponse } from '../../../shared/api-contract';
+import { authenticate, requireOnboarded } from '../../_lib/auth.js';
+import { ApiError, requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { rateLimit } from '../../_lib/ratelimit.js';
+import { adminAuth, adminDb } from '../../_lib/firebase.js';
+import { deleteExamData } from '../../_lib/exams.js';
+import { removeStudentFromBoard } from '../../_lib/attempts.js';
+import { deleteAccountBody as schema } from '../../../shared/validation.js';
+import type { DeleteAccountResponse } from '../../../shared/api-contract.js';
 
 const REAUTH_WINDOW_SEC = 15 * 60;
 

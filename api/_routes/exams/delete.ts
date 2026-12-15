@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { authenticate, requireTeacher } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { deleteExamData, loadFullExam } from '../../_lib/exams';
-import { examIdSchema } from '../../../shared/validation';
-import type { DeleteExamResponse } from '../../../shared/api-contract';
+import { authenticate, requireTeacher } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { deleteExamData, loadFullExam } from '../../_lib/exams.js';
+import { examIdSchema } from '../../../shared/validation.js';
+import type { DeleteExamResponse } from '../../../shared/api-contract.js';
 
 const schema = z.object({ examId: examIdSchema });
 

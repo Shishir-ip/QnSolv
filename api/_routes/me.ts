@@ -1,7 +1,7 @@
-import { authenticate, requireOnboarded } from '../_lib/auth';
-import { requireMethod, withApi } from '../_lib/http';
-import { adminDb } from '../_lib/firebase';
-import type { MeResponse } from '../../shared/api-contract';
+import { authenticate, requireOnboarded } from '../_lib/auth.js';
+import { requireMethod, withApi } from '../_lib/http.js';
+import { adminDb } from '../_lib/firebase.js';
+import type { MeResponse } from '../../shared/api-contract.js';
 
 /** Facts about the signed-in account that only the server can vouch for (admin flag, verification). */
 export default withApi(async (req, res) => {

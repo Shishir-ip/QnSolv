@@ -1,9 +1,9 @@
-import { authenticate, requireOnboarded } from '../../_lib/auth';
-import { updateProfile } from '../../_lib/account';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { profileBody as schema } from '../../../shared/validation';
-import type { ProfileResponse } from '../../../shared/api-contract';
+import { authenticate, requireOnboarded } from '../../_lib/auth.js';
+import { updateProfile } from '../../_lib/account.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { profileBody as schema } from '../../../shared/validation.js';
+import type { ProfileResponse } from '../../../shared/api-contract.js';
 
 /** POST /api/account/profile — edits the name / photo other users see. */
 export default withApi(async (req, res) => {

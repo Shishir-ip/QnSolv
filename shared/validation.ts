@@ -4,7 +4,7 @@
  * in forms so both sides agree on every limit.
  */
 import { z } from 'zod';
-import { LIMITS } from './constants';
+import { LIMITS } from './constants.js';
 
 /* ───────────────────────── primitives ───────────────────────── */
 

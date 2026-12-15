@@ -1,7 +1,7 @@
-import { ApiError } from './http';
-import { notifyMany } from './notify';
-import { computeTotals, examProblems, examRef, listAccess, ownedExam, refreshInbox } from './exams';
-import type { AuthedUser } from './auth';
+import { ApiError } from './http.js';
+import { notifyMany } from './notify.js';
+import { computeTotals, examProblems, examRef, listAccess, ownedExam, refreshInbox } from './exams.js';
+import type { AuthedUser } from './auth.js';
 
 /**
  * Publishes (or re-publishes) an exam: validates it, records the totals, makes it visible

@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { authenticate, requireTeacher } from '../../_lib/auth';
-import { badRequest, requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { notifyMany } from '../../_lib/notify';
-import { grantAccess, ownedExam, resolveStudents } from '../../_lib/exams';
-import { examIdSchema, uidSchema } from '../../../shared/validation';
-import type { AssignResponse } from '../../../shared/api-contract';
+import { authenticate, requireTeacher } from '../../_lib/auth.js';
+import { badRequest, requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { notifyMany } from '../../_lib/notify.js';
+import { grantAccess, ownedExam, resolveStudents } from '../../_lib/exams.js';
+import { examIdSchema, uidSchema } from '../../../shared/validation.js';
+import type { AssignResponse } from '../../../shared/api-contract.js';
 
 const schema = z.object({ examId: examIdSchema, uids: z.array(uidSchema).min(1).max(500) });
 

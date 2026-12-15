@@ -1,5 +1,5 @@
-import { LIMITS } from './constants';
-import type { UserSettings } from './types';
+import { LIMITS } from './constants.js';
+import type { UserSettings } from './types.js';
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   theme: 'system',

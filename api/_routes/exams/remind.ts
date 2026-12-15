@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { authenticate, requireTeacher } from '../../_lib/auth';
-import { badRequest, requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { notifyMany } from '../../_lib/notify';
-import { adminDb } from '../../_lib/firebase';
-import { examRef, ownedExam } from '../../_lib/exams';
-import { examIdSchema } from '../../../shared/validation';
-import type { RemindResponse } from '../../../shared/api-contract';
-import type { LatestAttempt } from '../../../shared/types';
+import { authenticate, requireTeacher } from '../../_lib/auth.js';
+import { badRequest, requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { notifyMany } from '../../_lib/notify.js';
+import { adminDb } from '../../_lib/firebase.js';
+import { examRef, ownedExam } from '../../_lib/exams.js';
+import { examIdSchema } from '../../../shared/validation.js';
+import type { RemindResponse } from '../../../shared/api-contract.js';
+import type { LatestAttempt } from '../../../shared/types.js';
 
 const schema = z.object({ examId: examIdSchema });
 

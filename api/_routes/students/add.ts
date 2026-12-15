@@ -1,10 +1,10 @@
-import { authenticate, requireTeacher } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { adminDb } from '../../_lib/firebase';
-import { resolveStudents } from '../../_lib/exams';
-import { rosterAddBody as schema } from '../../../shared/validation';
-import type { RosterResponse } from '../../../shared/api-contract';
+import { authenticate, requireTeacher } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { adminDb } from '../../_lib/firebase.js';
+import { resolveStudents } from '../../_lib/exams.js';
+import { rosterAddBody as schema } from '../../../shared/validation.js';
+import type { RosterResponse } from '../../../shared/api-contract.js';
 
 /** POST /api/students/add — save students to the teacher's roster for quick assigning later. */
 export default withApi(async (req, res) => {

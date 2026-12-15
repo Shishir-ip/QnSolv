@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { authenticate, requireTeacher } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { adminDb } from '../../_lib/firebase';
-import { hashPassword } from '../../_lib/passwords';
-import { examRef, ownedExam } from '../../_lib/exams';
-import { examIdSchema } from '../../../shared/validation';
-import { LIMITS } from '../../../shared/constants';
-import type { PasswordResponse } from '../../../shared/api-contract';
+import { authenticate, requireTeacher } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { adminDb } from '../../_lib/firebase.js';
+import { hashPassword } from '../../_lib/passwords.js';
+import { examRef, ownedExam } from '../../_lib/exams.js';
+import { examIdSchema } from '../../../shared/validation.js';
+import { LIMITS } from '../../../shared/constants.js';
+import type { PasswordResponse } from '../../../shared/api-contract.js';
 
 const schema = z.object({
   examId: examIdSchema,

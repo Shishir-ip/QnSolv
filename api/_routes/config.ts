@@ -1,6 +1,6 @@
-import pkg from '../../../package.json';
-import { header, requireMethod, withApi } from '../_lib/http';
-import type { ConfigResponse } from '../../shared/api-contract';
+import pkg from '../../../package.json' with { type: 'json' };
+import { header, requireMethod, withApi } from '../_lib/http.js';
+import type { ConfigResponse } from '../../shared/api-contract.js';
 
 /** Public, unauthenticated app configuration. The service worker reads its Firebase setup from here. */
 export default withApi(async (req, res) => {

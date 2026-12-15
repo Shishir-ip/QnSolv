@@ -8,7 +8,7 @@
  * Client usage:  `apiPost<PublishResponse>('/api/exams/publish', { examId })`
  */
 
-import type { ExamException, GradingSummary, Role, SubmissionStatus, UserRecord } from './types';
+import type { ExamException, GradingSummary, Role, SubmissionStatus, UserRecord } from './types.js';
 
 /* ───────────── account ───────────── */
 

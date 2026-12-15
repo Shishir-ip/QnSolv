@@ -1,5 +1,5 @@
 import { FieldValue, type DocumentSnapshot } from 'firebase-admin/firestore';
-import type { Exam, ExamAccess, ExamException, ExamSettings, InboxEntry, LatestAttempt, Question, AnswerKey } from '../../shared/types';
+import type { Exam, ExamAccess, ExamException, ExamSettings, InboxEntry, LatestAttempt, Question, AnswerKey } from '../../shared/types.js';
 import {
   flattenForAttempt,
   hasCompleteKey,
@@ -9,11 +9,11 @@ import {
   shufflableIds,
   shuffle,
   sortQuestions,
-} from '../../shared/questions';
-import { examSettingsSchema, questionSchema } from '../../shared/validation';
-import { notFound } from './http';
-import { adminDb } from './firebase';
-import type { AuthedUser } from './auth';
+} from '../../shared/questions.js';
+import { examSettingsSchema, questionSchema } from '../../shared/validation.js';
+import { notFound } from './http.js';
+import { adminDb } from './firebase.js';
+import type { AuthedUser } from './auth.js';
 
 export interface FullExam {
   exam: Exam;

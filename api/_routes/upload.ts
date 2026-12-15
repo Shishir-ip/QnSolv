@@ -1,9 +1,9 @@
-import { authenticate, requireOnboarded } from '../_lib/auth';
-import { ApiError, badRequest, forbidden, header, parseMultipart, readRawBody, requireMethod, withApi } from '../_lib/http';
-import { rateLimit } from '../_lib/ratelimit';
-import { LIMITS } from '../../shared/constants';
-import { isTrustedImageUrl } from '../../shared/validation';
-import type { UploadResponse } from '../../shared/api-contract';
+import { authenticate, requireOnboarded } from '../_lib/auth.js';
+import { ApiError, badRequest, forbidden, header, parseMultipart, readRawBody, requireMethod, withApi } from '../_lib/http.js';
+import { rateLimit } from '../_lib/ratelimit.js';
+import { LIMITS } from '../../shared/constants.js';
+import { isTrustedImageUrl } from '../../shared/validation.js';
+import type { UploadResponse } from '../../shared/api-contract.js';
 
 /** Vercel caps request bodies at 4.5 MB; the client downscales photos before uploading. */
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;

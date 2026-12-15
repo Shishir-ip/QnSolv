@@ -1,9 +1,9 @@
-import { authenticate, requireStudent } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { startAttempt } from '../../_lib/attempts';
-import { startAttemptBody as schema } from '../../../shared/validation';
-import type { StartAttemptResponse } from '../../../shared/api-contract';
+import { authenticate, requireStudent } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { startAttempt } from '../../_lib/attempts.js';
+import { startAttemptBody as schema } from '../../../shared/validation.js';
+import type { StartAttemptResponse } from '../../../shared/api-contract.js';
 
 /** POST /api/attempts/start — opens an attempt. The server starts the clock and builds the question order. */
 export default withApi(async (req, res) => {

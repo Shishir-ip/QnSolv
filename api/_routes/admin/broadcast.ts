@@ -1,10 +1,10 @@
-import { authenticate, requireAdmin } from '../../_lib/auth';
-import { requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { notifyMany } from '../../_lib/notify';
-import { adminDb } from '../../_lib/firebase';
-import { broadcastBody as schema } from '../../../shared/validation';
-import type { BroadcastResponse } from '../../../shared/api-contract';
+import { authenticate, requireAdmin } from '../../_lib/auth.js';
+import { requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { notifyMany } from '../../_lib/notify.js';
+import { adminDb } from '../../_lib/firebase.js';
+import { broadcastBody as schema } from '../../../shared/validation.js';
+import type { BroadcastResponse } from '../../../shared/api-contract.js';
 
 /** POST /api/admin/broadcast — send an announcement to every user (or one role). */
 export default withApi(async (req, res) => {

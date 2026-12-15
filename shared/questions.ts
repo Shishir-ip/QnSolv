@@ -7,8 +7,8 @@ import type {
   QuestionOption,
   QuestionType,
   ShufflableQuestion,
-} from './types';
-import { newOptionId, newQuestionId } from './ids';
+} from './types.js';
+import { newOptionId, newQuestionId } from './ids.js';
 
 /* ───────────────────────── type catalogue ───────────────────────── */
 

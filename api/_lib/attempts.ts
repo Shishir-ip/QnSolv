@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
-import type { Answer, Exam, GradingSummary, LeaderboardBoard, LeaderboardEntry, ReviewEntry, Submission } from '../../shared/types';
-import { applyReview, gradeExam } from '../../shared/grading';
-import { LIMITS } from '../../shared/constants';
-import { answerSchema, reviewEntrySchema } from '../../shared/validation';
-import { ApiError, badRequest, forbidden, header, notFound } from './http';
-import type { ApiRequest } from './types';
-import { adminDb } from './firebase';
-import type { AuthedUser } from './auth';
+import type { Answer, Exam, GradingSummary, LeaderboardBoard, LeaderboardEntry, ReviewEntry, Submission } from '../../shared/types.js';
+import { applyReview, gradeExam } from '../../shared/grading.js';
+import { LIMITS } from '../../shared/constants.js';
+import { answerSchema, reviewEntrySchema } from '../../shared/validation.js';
+import { ApiError, badRequest, forbidden, header, notFound } from './http.js';
+import type { ApiRequest } from './types.js';
+import { adminDb } from './firebase.js';
+import type { AuthedUser } from './auth.js';
 import {
   answersVisibleAt,
   applyPercentToStats,
@@ -18,9 +18,9 @@ import {
   readException,
   submissionRef,
   type FullExam,
-} from './exams';
-import { rateLimit } from './ratelimit';
-import { notifyMany } from './notify';
+} from './exams.js';
+import { rateLimit } from './ratelimit.js';
+import { notifyMany } from './notify.js';
 
 /** Small allowance for network latency when deciding whether an attempt was submitted "on time". */
 const GRACE_MS = 5000;

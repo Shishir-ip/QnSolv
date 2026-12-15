@@ -1,4 +1,4 @@
-import type { ApiHandler, ApiRequest, ApiResponse } from './types';
+import type { ApiHandler, ApiRequest, ApiResponse } from './types.js';
 
 /** Every failure the API returns carries a machine-readable code and a human-readable message. */
 export class ApiError extends Error {

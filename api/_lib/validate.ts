@@ -1,6 +1,6 @@
 import type { z } from 'zod';
-import { ApiError, readJson } from './http';
-import type { ApiRequest } from './types';
+import { ApiError, readJson } from './http.js';
+import type { ApiRequest } from './types.js';
 
 /** Parses and validates a JSON body; the first problem becomes the error message. */
 export async function parseBody<Schema extends z.ZodType>(req: ApiRequest, schema: Schema): Promise<z.output<Schema>> {

@@ -1,12 +1,12 @@
-import { authenticate, requireStudent } from '../../_lib/auth';
-import { ApiError, forbidden, notFound, requireMethod, withApi } from '../../_lib/http';
-import { parseBody } from '../../_lib/validate';
-import { rateLimit } from '../../_lib/ratelimit';
-import { adminDb } from '../../_lib/firebase';
-import { verifyPassword, type PasswordRecord } from '../../_lib/passwords';
-import { grantAccess, loadFullExam, type StudentIdentity } from '../../_lib/exams';
-import { linkJoinBody as schema } from '../../../shared/validation';
-import type { LinkJoinResponse } from '../../../shared/api-contract';
+import { authenticate, requireStudent } from '../../_lib/auth.js';
+import { ApiError, forbidden, notFound, requireMethod, withApi } from '../../_lib/http.js';
+import { parseBody } from '../../_lib/validate.js';
+import { rateLimit } from '../../_lib/ratelimit.js';
+import { adminDb } from '../../_lib/firebase.js';
+import { verifyPassword, type PasswordRecord } from '../../_lib/passwords.js';
+import { grantAccess, loadFullExam, type StudentIdentity } from '../../_lib/exams.js';
+import { linkJoinBody as schema } from '../../../shared/validation.js';
+import type { LinkJoinResponse } from '../../../shared/api-contract.js';
 
 /**
  * POST /api/link/join — a student opens a shared link. If the teacher protected the link,
