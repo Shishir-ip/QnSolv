@@ -145,7 +145,12 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         setBusy(null);
         return;
       }
-      fail(authErrorMessage((err as { code?: string })?.code, 'Google sign-in did not complete. Please try again.'));
+      fail(
+        authErrorMessage(
+          (err as { code?: string })?.code,
+          err instanceof Error && err.message ? err.message : 'Google sign-in did not complete. Please try again.',
+        ),
+      );
     }
   };
 

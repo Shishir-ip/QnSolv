@@ -32,7 +32,10 @@ pubsub-debug.log
 storage-debug.log
 *.log
 .firebase/
-# google-services.json holds public client identifiers only (API key, OAuth client IDs) — committed for reproducible builds.
+# Firebase config files hold client identifiers; keep them local-only (download from the
+# Firebase console for reproducible builds). They are NOT secrets, but are excluded to keep
+# secret scanners quiet and avoid committing project-specific config.
+android/app/google-services.json
 ios/App/GoogleService-Info.plist
 
 # Vercel

@@ -23,15 +23,26 @@ import { isNative } from '@/platform';
 export async function signInWithGoogle(): Promise<User> {
   if (isNative) {
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    const isCancel = (err: unknown) => (err as { message?: string })?.message === 'cancel';
+    const detail = (err: unknown) => {
+      const e = err as { message?: string; code?: string };
+      return [e?.code, e?.message].filter(Boolean).join(' — ') || 'Unknown error';
+    };
     let idToken: string | null | undefined;
     try {
       const result = await FirebaseAuthentication.signInWithGoogle();
       idToken = result.credential?.idToken;
     } catch (err) {
-      if ((err as { message?: string })?.message === 'cancel') {
-        throw new DOMException('Sign-in cancelled', 'AbortError');
+      if (isCancel(err)) throw new DOMException('Sign-in cancelled', 'AbortError');
+      // Credential Manager can fail on some devices/Play-services versions; retry with the
+      // classic Google account chooser, which is more widely compatible.
+      try {
+        const result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+        idToken = result.credential?.idToken;
+      } catch (fallbackErr) {
+        if (isCancel(fallbackErr)) throw new DOMException('Sign-in cancelled', 'AbortError');
+        throw new Error(`Google sign-in failed: ${detail(fallbackErr)}`);
       }
-      throw err;
     }
     if (!idToken) throw new Error('Google did not return an account. Please try again.');
     return (await signInWithCredential(auth, GoogleAuthProvider.credential(idToken, null))).user;
