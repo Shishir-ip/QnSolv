@@ -10,6 +10,7 @@ import { watchConnectivity } from '@/stores/netStore';
 import { firebaseConfigured } from '@/env';
 import { isNative } from '@/platform';
 import { watchDeepLinks } from '@/lib/deeplink';
+import { watchNativeChrome } from '@/lib/nativeChrome';
 import { registerPush, watchNativePush } from '@/lib/push';
 import { useSessionBootstrap } from '@/features/shell/session';
 import { UpdateBadge } from '@/features/common/UpdateBadge';
@@ -64,12 +65,14 @@ function BootGate() {
   useEffect(() => {
     init();
     watchConnectivity();
+    const stopChrome = watchNativeChrome();
     if (isNative) {
       // The native splash hands over to the web start animation once the first frame is painted.
       void import('@capacitor/splash-screen').then(({ SplashScreen }) =>
         requestAnimationFrame(() => SplashScreen.hide({ fadeOutDuration: 220 }).catch(() => {})),
       );
     }
+    return stopChrome;
   }, [init]);
 
   useSessionBootstrap();

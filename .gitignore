@@ -67,4 +67,8 @@ blob-report/
 .playwright/
 
 .vercel
+.qoder-input-files/
+.qoder-input-images/
 .env*
+# Production client config is public identifiers only — keep it for reproducible builds.
+!.env.production

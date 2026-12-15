@@ -228,12 +228,15 @@ export async function grantAccess(
           {
             uid: s.uid,
             name: s.name,
+            // The roster read orders by nameLower; without it Firestore hides the doc.
+            nameLower: s.name.toLowerCase(),
             username: s.username,
             publicId: s.publicId,
             photoURL: s.photoURL,
             email: s.email,
             role: 'student',
             addedAt: now,
+            examsAssigned: FieldValue.increment(already.has(s.uid) ? 0 : 1),
           },
           { merge: true },
         );

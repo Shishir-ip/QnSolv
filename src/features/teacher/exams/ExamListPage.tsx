@@ -24,7 +24,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState, Menu, Skeleton } from '@/components/ui/Navigation';
 import { PageHeader } from '@/components/kit/PageHeader';
 import { formatDate, formatMarks, formatPercent, pluralize } from '@/lib/format';
-import { DataError, ExamBadge, SearchInput, SortSelect } from '../lib/ui';
+import { DataError, ExamBadge, FadeUp, SearchInput, SortSelect } from '../lib/ui';
 import { useTeacherExams } from '../lib/hooks';
 import { links } from '../lib/links';
 
@@ -196,8 +196,9 @@ export function ExamListPage() {
             </Card>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((exam) => (
-                <Card key={exam.id} className="flex flex-col overflow-hidden transition-colors hover:border-line-strong">
+              {filtered.map((exam, index) => (
+                <FadeUp key={exam.id} index={index} className="min-w-0">
+                <Card className="flex h-full flex-col overflow-hidden transition-colors hover:border-line-strong">
                   {exam.coverImage && <img src={exam.coverImage} alt="" className="aspect-[16/7] w-full border-b border-line object-cover" />}
                   <div className="flex flex-1 flex-col p-4 sm:p-5">
                     <div className="flex items-start justify-between gap-2">
@@ -273,6 +274,7 @@ export function ExamListPage() {
                     </div>
                   </div>
                 </Card>
+                </FadeUp>
               ))}
             </div>
           )}

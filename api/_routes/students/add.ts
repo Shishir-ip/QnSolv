@@ -1,3 +1,4 @@
+import { FieldValue } from 'firebase-admin/firestore';
 import { authenticate, requireTeacher } from '../../_lib/auth.js';
 import { requireMethod, withApi } from '../../_lib/http.js';
 import { parseBody } from '../../_lib/validate.js';
@@ -23,12 +24,16 @@ export default withApi(async (req, res) => {
       {
         uid: student.uid,
         name: student.name,
+        // The roster read orders by nameLower; without it Firestore hides the doc.
+        nameLower: student.name.toLowerCase(),
         username: student.username,
         publicId: student.publicId,
         photoURL: student.photoURL,
         email: student.email,
         role: 'student',
         addedAt: Date.now(),
+        // increment(0) creates the counter at 0 without resetting an existing count.
+        examsAssigned: FieldValue.increment(0),
       },
       { merge: true },
     );

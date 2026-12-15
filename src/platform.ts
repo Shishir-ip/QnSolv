@@ -11,12 +11,12 @@ function stripSlashes(value: string | undefined): string {
   return (value ?? '').trim().replace(/\/+$/, '');
 }
 
-/** Base URL of the serverless API. Empty string means "same origin" (the website). */
-export const API_BASE = stripSlashes(import.meta.env.VITE_API_BASE);
+/** Canonical production origin — the native app falls back to it so a missing
+ *  VITE_API_BASE can never crash the bundle at load time (white screen / stuck splash). */
+const PRODUCTION_ORIGIN = 'https://qnsolv.vercel.app';
 
-if (isNative && !API_BASE) {
-  throw new Error('QnSolv app build is missing VITE_API_BASE (the website URL that hosts the API).');
-}
+/** Base URL of the serverless API. Empty string means "same origin" (the website). */
+export const API_BASE = stripSlashes(import.meta.env.VITE_API_BASE) || (isNative ? PRODUCTION_ORIGIN : '');
 
 /** Canonical website origin — share links always point here so they open on any device. */
 export const SITE_URL = stripSlashes(
