@@ -4,7 +4,6 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/((?!api/|assets/|icons/|\\.well-known/|[^/]+\\.[^/]+$).*)", "destination": "/index.html" }
   ],
   "functions": {
