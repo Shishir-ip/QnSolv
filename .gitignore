@@ -62,6 +62,8 @@ Thumbs.db
 .vscode/
 coverage/
 *.local
+.qwenwork-media-result-*.json
+.tmp-*
 
 # Playwright
 test-results/
