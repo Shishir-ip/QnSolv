@@ -1,0 +1,16 @@
+# QnSolv — only the public marketing pages are for search engines.
+# The app (dashboards, exams, admin) is private and must not be crawled.
+
+User-agent: *
+Disallow: /teacher
+Disallow: /student
+Disallow: /admin
+Disallow: /onboarding
+Disallow: /settings
+Disallow: /profile
+Disallow: /notifications
+Disallow: /e/
+Disallow: /forgot
+Disallow: /reset
+
+Sitemap: https://qnsolv.vercel.app/sitemap.xml
