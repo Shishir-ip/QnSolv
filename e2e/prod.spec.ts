@@ -23,6 +23,10 @@ async function addMcq(page: import('@playwright/test').Page, index: number, q: t
 test('PROD teacher: signup, build 2-MCQ exam, publish, share', async ({ page }) => {
   const account = await signUp(page, 'teacher', 'Prod Teacher');
   run.teacherEmail = account.email;
+  // Dashboard regression guard: its exams query needs a composite Firestore index.
+  await expect(page.getByText('Welcome back')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2000);
+  expect(await page.getByText('Could not load your dashboard').count()).toBe(0);
   await page.goto('/teacher/exams/new');
   await page.getByPlaceholder('e.g. Physics Midterm — Chapter 4').fill(`Prod Smoke Exam ${Date.now()}`);
   await page.getByRole('tab', { name: /Questions/ }).click();
