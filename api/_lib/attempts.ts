@@ -175,7 +175,7 @@ export async function startAttempt(user: AuthedUser, examId: string, pledged: bo
       ownerUid: exam.ownerUid,
       studentUid: user.uid,
       attempt,
-      student: { name: user.name, username: user.username ?? '', publicId: user.publicId ?? '', photoURL: null, email: user.email },
+      student: { name: user.name, username: user.username ?? '', publicId: user.publicId ?? '', photoURL: user.photoURL ?? null, email: user.email },
       status: 'inProgress',
       startedAt: now,
       endsAt,

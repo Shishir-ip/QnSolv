@@ -14,6 +14,7 @@ export interface AuthedUser {
   name: string;
   username: string | null;
   publicId: string | null;
+  photoURL: string | null;
   isAdmin: boolean;
   /** The private record as stored, or null before onboarding. */
   record: UserRecord | null;
@@ -51,6 +52,7 @@ export async function authenticate(req: ApiRequest): Promise<AuthedUser> {
     name: typeof data.name === 'string' ? data.name : '',
     username: typeof data.username === 'string' ? data.username : null,
     publicId: typeof data.publicId === 'string' ? data.publicId : null,
+    photoURL: typeof data.photoURL === 'string' ? data.photoURL : null,
     // Ownership is proved by a verified sign-in to the configured address; a password account
     // must click the verification link before it counts, so nobody can claim it by typing it in.
     isAdmin: adminEmail.length > 0 && email !== null && email.toLowerCase() === adminEmail && decoded.email_verified === true,

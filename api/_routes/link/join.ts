@@ -43,7 +43,7 @@ export default withApi(async (req, res) => {
       name: user.name || 'Student',
       username: user.username ?? '',
       publicId: user.publicId ?? '',
-      photoURL: null,
+      photoURL: user.photoURL ?? null,
       email: user.email,
     };
     await grantAccess(full, new Map([[user.uid, self]]), { uid: exam.ownerUid }, 'link');

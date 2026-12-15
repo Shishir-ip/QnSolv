@@ -435,18 +435,15 @@ export function AppShell() {
 
       <div className="lg:pl-58">
         <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-24 lg:px-10 lg:pt-8 lg:pb-12">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={location.pathname.split('/').slice(0, 3).join('/')}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.22, ease: 'easeOut' }}
-              className="flex flex-col gap-6"
-            >
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
+          {/* A plain CSS fade (not a JS-gated motion transition): motion's enter
+              animation can stall at opacity 0 when the incoming page suspends on a
+              lazy chunk, leaving the page blank until the next re-render. */}
+          <div
+            key={location.pathname.split('/').slice(0, 3).join('/')}
+            className="flex flex-col gap-6 animate-fade-in"
+          >
+            <Outlet />
+          </div>
         </main>
       </div>
 
