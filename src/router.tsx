@@ -13,6 +13,7 @@ const ResetPage = lazy(() => import('@/features/auth/RecoveryPages').then((m) =>
 const OnboardingPage = lazy(() => import('@/features/auth/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 const LandingPage = lazy(() => import('@/features/landing/LandingPage').then((m) => ({ default: m.LandingPage })));
 const DownloadPage = lazy(() => import('@/features/common/DownloadPage').then((m) => ({ default: m.DownloadPage })));
+const PrivacyPage = lazy(() => import('@/features/common/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 const NotFoundPage = lazy(() => import('@/features/common/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const JoinExamPage = lazy(() => import('@/features/join/JoinExamPage').then((m) => ({ default: m.JoinExamPage })));
 
@@ -91,6 +92,7 @@ export function AppRoutes() {
         <Route path="/reset" element={<ResetPage />} />
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/download" element={<DownloadPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
 
         {/* ───── share links ───── */}
         <Route element={<RequireUser />}>
