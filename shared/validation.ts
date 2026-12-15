@@ -308,6 +308,19 @@ export const broadcastBody = z.object({
 
 export const deleteAccountBody = z.object({ confirm: z.literal('DELETE') });
 
+/* ───────────────────────── admin console ───────────────────────── */
+
+export const adminUserActionBody = z.object({
+  uid: uidSchema,
+  action: z.enum(['ban', 'unban', 'revoke', 'delete']),
+  reason: text(300).optional(),
+});
+
+export const adminExamActionBody = z.object({
+  examId: examIdSchema,
+  action: z.enum(['archive', 'delete']),
+});
+
 export const onboardBody = z.object({
   role: z.enum(['student', 'teacher']),
   name: z.string().trim().min(1).max(60),

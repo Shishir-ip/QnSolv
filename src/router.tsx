@@ -39,7 +39,14 @@ const NotificationsPage = lazy(() => import('@/features/common/NotificationsPage
 const ProfilePage = lazy(() => import('@/features/common/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const SettingsPage = lazy(() => import('@/features/common/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const AboutPage = lazy(() => import('@/features/common/AboutPage').then((m) => ({ default: m.AboutPage })));
+
+const AdminShell = lazy(() => import('@/features/admin/AdminShell').then((m) => ({ default: m.AdminShell })));
 const AdminPage = lazy(() => import('@/features/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
+const AdminUsersPage = lazy(() => import('@/features/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })));
+const AdminUserDetailPage = lazy(() => import('@/features/admin/AdminUserDetailPage').then((m) => ({ default: m.AdminUserDetailPage })));
+const AdminExamsPage = lazy(() => import('@/features/admin/AdminExamsPage').then((m) => ({ default: m.AdminExamsPage })));
+const AdminBroadcastPage = lazy(() => import('@/features/admin/AdminBroadcastPage').then((m) => ({ default: m.AdminBroadcastPage })));
+const AdminLogPage = lazy(() => import('@/features/admin/AdminLogPage').then((m) => ({ default: m.AdminLogPage })));
 
 function WithLoader({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
@@ -137,11 +144,23 @@ export function AppRoutes() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/about" element={<AboutPage />} />
-            <Route element={<RequireAdmin />}>
-              <Route path="/admin" element={<AdminPage />} />
-            </Route>
 
             <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Route>
+
+        {/* ───── admin console (its own chrome, never the teacher/student nav) ───── */}
+        <Route element={<RequireUser />}>
+          <Route element={<RequireAdmin />}>
+            <Route element={<AdminShell />}>
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin/users" element={<AdminUsersPage />} />
+              <Route path="/admin/users/:uid" element={<AdminUserDetailPage />} />
+              <Route path="/admin/exams" element={<AdminExamsPage />} />
+              <Route path="/admin/announcements" element={<AdminBroadcastPage />} />
+              <Route path="/admin/activity" element={<AdminLogPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
           </Route>
         </Route>
       </Routes>

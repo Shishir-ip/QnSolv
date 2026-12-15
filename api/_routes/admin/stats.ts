@@ -19,12 +19,13 @@ export default withApi(async (req, res) => {
   const exams = adminDb.collection('exams');
   const now = Date.now();
 
-  const [total, students, teachers, unverified, examCount, publishedExams, submissions, questions, today, week, month, recentSnap, signupsSnap, versionsSnap] =
+  const [total, students, teachers, unverified, banned, examCount, publishedExams, submissions, questions, today, week, month, recentSnap, signupsSnap, versionsSnap] =
     await Promise.all([
       count(users),
       count(users.where('role', '==', 'student')),
       count(users.where('role', '==', 'teacher')),
       count(users.where('emailVerified', '==', false)),
+      count(users.where('banned', '==', true)),
       count(exams),
       count(exams.where('status', '==', 'published')),
       count(adminDb.collection('submissions')),
@@ -53,7 +54,7 @@ export default withApi(async (req, res) => {
   }
 
   const body: AdminStatsResponse = {
-    users: { total, students, teachers, unverified },
+    users: { total, students, teachers, unverified, banned },
     active: { today, week, month },
     content: { exams: examCount, publishedExams, submissions, questions },
     signups: [...buckets].map(([day, value]) => ({ day, count: value })),
@@ -63,6 +64,7 @@ export default withApi(async (req, res) => {
       name: String(doc.get('name') ?? ''),
       email: (doc.get('email') as string | null) ?? null,
       role: (doc.get('role') as Role | null) ?? null,
+      photoURL: (doc.get('photoURL') as string | null) ?? null,
       createdAt: (doc.get('createdAt') as number) ?? 0,
     })),
     generatedAt: now,

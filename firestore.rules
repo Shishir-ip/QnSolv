@@ -16,8 +16,11 @@ service cloud.firestore {
 
     /* ───────────── helpers ───────────── */
 
+    // Suspended accounts carry a `banned` custom claim (set by the admin console);
+    // it cuts off every client read and write as soon as their ID token refreshes.
+    // The claim is absent on normal tokens — rules throw on missing keys, so test presence first.
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null && !('banned' in request.auth.token && request.auth.token.banned == true);
     }
     function self() {
       return request.auth.uid;

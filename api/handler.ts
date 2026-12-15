@@ -11,7 +11,13 @@ import h_account_delete from './_routes/account/delete.js';
 import h_account_onboard from './_routes/account/onboard.js';
 import h_account_profile from './_routes/account/profile.js';
 import h_admin_broadcast from './_routes/admin/broadcast.js';
+import h_admin_exam_action from './_routes/admin/exam-action.js';
+import h_admin_exams from './_routes/admin/exams.js';
+import h_admin_log from './_routes/admin/log.js';
 import h_admin_stats from './_routes/admin/stats.js';
+import h_admin_user from './_routes/admin/user.js';
+import h_admin_user_action from './_routes/admin/user-action.js';
+import h_admin_users from './_routes/admin/users.js';
 import h_attempts_finish from './_routes/attempts/finish.js';
 import h_attempts_start from './_routes/attempts/start.js';
 import h_config from './_routes/config.js';
@@ -37,7 +43,13 @@ const routes: Record<string, ApiHandler> = {
   '/api/account/onboard': h_account_onboard,
   '/api/account/profile': h_account_profile,
   '/api/admin/broadcast': h_admin_broadcast,
+  '/api/admin/exam-action': h_admin_exam_action,
+  '/api/admin/exams': h_admin_exams,
+  '/api/admin/log': h_admin_log,
   '/api/admin/stats': h_admin_stats,
+  '/api/admin/user': h_admin_user,
+  '/api/admin/user-action': h_admin_user_action,
+  '/api/admin/users': h_admin_users,
   '/api/attempts/finish': h_attempts_finish,
   '/api/attempts/start': h_attempts_start,
   '/api/config': h_config,

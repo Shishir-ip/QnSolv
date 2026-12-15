@@ -42,6 +42,12 @@ export async function authenticate(req: ApiRequest): Promise<AuthedUser> {
   const email = typeof decoded.email === 'string' ? decoded.email : null;
   const adminEmail = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
 
+  // Banned accounts are rejected at once — the Firestore rules also block their reads
+  // and writes via the `banned` custom claim once the ID token refreshes.
+  if (data.banned === true) {
+    throw new ApiError(403, 'banned', 'This account has been suspended. Contact the site owner if you think this is a mistake.');
+  }
+
   return {
     uid: decoded.uid,
     email,

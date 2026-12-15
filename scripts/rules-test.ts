@@ -352,6 +352,13 @@ async function main(): Promise<void> {
   await check('user cannot un-complete onboarding', () => updateDoc(doc(student(), 'users', S), { onboarded: false }), 'fail');
   await check('user cannot rename an existing username', () => updateDoc(doc(student(), 'users', S), { username: 'teacher1' }), 'fail');
   await check('user cannot delete their record', () => deleteDoc(doc(student(), 'users', S)), 'fail');
+  // Suspended accounts carry a `banned` custom claim; it must cut off all client access.
+  const banned = () => testFirestore(env.authenticatedContext(S, { banned: true }));
+  await check('banned user cannot read their own record', () => getDoc(doc(banned(), 'users', S)), 'fail');
+  await check('banned user cannot update their settings', () =>
+    updateDoc(doc(banned(), 'users', S), { settings: { theme: 'dark', pushNotifications: false, haptics: true, reduceMotion: false }, lastActiveAt: Date.now() }), 'fail');
+  await check('banned user cannot list public profiles', () => getDocs(query(collection(banned(), 'profiles'), limit(1))), 'fail');
+  await check('banned user cannot read an exam they had access to', () => getDoc(doc(banned(), 'exams', EXAM)), 'fail');
   // The name is identity: only the server may change it (see the onboarding section).
   await check('user updates their own settings', () =>
     updateDoc(doc(student(), 'users', S), { settings: { theme: 'dark', pushNotifications: false, haptics: true, reduceMotion: false }, lastActiveAt: Date.now() }), 'pass');

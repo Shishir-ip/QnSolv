@@ -1,29 +1,17 @@
-import { useMemo, useState } from 'react';
-import { Activity, FileText, Megaphone, RefreshCw, Send, Users } from 'lucide-react';
-import type { AdminStatsResponse, BroadcastResponse } from '@shared/api-contract';
-import { apiGet, apiPost } from '@/api/client';
-import { useAuth } from '@/stores/authStore';
-import { confirm } from '@/stores/confirmStore';
-import { describeError, toast } from '@/stores/toastStore';
+import { Link } from 'react-router-dom';
+import { Activity, FileText, Megaphone, RefreshCw, ShieldBan, Users } from 'lucide-react';
+import type { AdminStatsResponse } from '@shared/api-contract';
+import { apiGet } from '@/api/client';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, StatCard } from '@/components/ui/Card';
-import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { StatCard } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Navigation';
 import { PageHeader } from '@/components/kit/PageHeader';
 import { formatDateTime, formatNumber, formatRelative, pluralize } from '@/lib/format';
 import { useAsync, useDocumentTitle } from '@/lib/hooks';
 import { cn } from '@/lib/cn';
 import { DataError, Loading, SectionCard } from '@/features/teacher/lib/ui';
-
-type Audience = 'all' | 'students' | 'teachers';
-
-const AUDIENCE_LABEL: Record<Audience, string> = {
-  all: 'Everyone',
-  students: 'Students only',
-  teachers: 'Teachers only',
-};
 
 function SignupsChart({ signups }: { signups: AdminStatsResponse['signups'] }) {
   const peak = Math.max(1, ...signups.map((day) => day.count));
@@ -67,57 +55,17 @@ function AdminSkeleton() {
   );
 }
 
+/** Admin console overview: site health at a glance, with doors into every management section. */
 export function AdminPage() {
-  useDocumentTitle('Admin');
-  const me = useAuth((s) => s.record);
+  useDocumentTitle('Admin overview');
   const stats = useAsync<AdminStatsResponse>(() => apiGet<AdminStatsResponse>('/api/admin/stats', { timeoutMs: 30_000 }), []);
-
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [audience, setAudience] = useState<Audience>('all');
-  const [sending, setSending] = useState(false);
-
   const data = stats.data;
-
-  const audienceCount = useMemo(() => {
-    if (!data) return 0;
-    if (audience === 'students') return data.users.students;
-    if (audience === 'teachers') return data.users.teachers;
-    return data.users.total;
-  }, [data, audience]);
-
-  const send = async () => {
-    const cleanTitle = title.trim();
-    const cleanBody = body.trim();
-    if (!cleanTitle || !cleanBody) {
-      toast.warning('Fill in both fields', 'An announcement needs a title and a message.');
-      return;
-    }
-    const ok = await confirm({
-      title: `Send to ${AUDIENCE_LABEL[audience].toLowerCase()}?`,
-      description: `“${cleanTitle}” will be delivered to ${pluralize(audienceCount, 'user')} as an in-app notification.`,
-      confirmLabel: 'Send announcement',
-      icon: Megaphone,
-    });
-    if (!ok) return;
-    setSending(true);
-    try {
-      const result = await apiPost<BroadcastResponse>('/api/admin/broadcast', { title: cleanTitle, body: cleanBody, audience });
-      toast.success(`Sent to ${pluralize(result.sent, 'user')}`);
-      setTitle('');
-      setBody('');
-    } catch (err) {
-      toast.error('Could not send the announcement', describeError(err));
-    } finally {
-      setSending(false);
-    }
-  };
 
   return (
     <>
       <PageHeader
-        title="Admin"
-        description={data ? `Owner dashboard · generated ${formatDateTime(data.generatedAt)}` : 'Owner dashboard — usage, content and announcements.'}
+        title="Overview"
+        description={data ? `Site health · generated ${formatDateTime(data.generatedAt)}` : 'Site health — users, content and activity.'}
         actions={
           <Button variant="secondary" onClick={() => void stats.refresh()} loading={stats.loading}>
             <RefreshCw aria-hidden /> Refresh
@@ -135,9 +83,9 @@ export function AdminPage() {
             <StatCard label="Active today" value={formatNumber(data.active.today)} hint={`${formatNumber(data.active.week)} this week · ${formatNumber(data.active.month)} this month`} icon={Activity} tone="info" />
             <StatCard label="Exams" value={formatNumber(data.content.exams)} hint={`${formatNumber(data.content.publishedExams)} published`} icon={FileText} />
             <StatCard label="Attempts" value={formatNumber(data.content.submissions)} hint={`${formatNumber(data.content.questions)} questions in banks/exams`} />
+            <StatCard label="Suspended" value={formatNumber(data.users.banned)} hint="Banned accounts" icon={ShieldBan} tone={data.users.banned > 0 ? 'danger' : 'neutral'} />
             <StatCard label="Unverified emails" value={formatNumber(data.users.unverified)} hint="Accounts that never confirmed their email" tone={data.users.unverified > 0 ? 'warning' : 'neutral'} />
             <StatCard label="Signups (30 days)" value={formatNumber(data.signups.reduce((sum, day) => sum + day.count, 0))} hint="New accounts per day below" />
-            <StatCard label="Published share" value={data.content.exams > 0 ? `${Math.round((data.content.publishedExams / data.content.exams) * 100)}%` : '—'} hint="Exams that made it to students" tone="success" />
             <StatCard label="Attempts per exam" value={data.content.exams > 0 ? (data.content.submissions / data.content.exams).toFixed(1) : '—'} hint="Average across all exams" />
           </div>
 
@@ -171,56 +119,59 @@ export function AdminPage() {
             </SectionCard>
           </div>
 
-          <SectionCard title="Newest accounts" description="The last 8 signups">
+          <SectionCard
+            title="Newest accounts"
+            description="The last 8 signups — open a profile to inspect or moderate it"
+            action={
+              <Link
+                to="/admin/users"
+                className="hidden h-8 items-center rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-2 sm:inline-flex"
+              >
+                All users
+              </Link>
+            }
+          >
             {data.recentUsers.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted">No accounts yet.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {data.recentUsers.map((row) => (
-                  <li key={row.uid} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                    <Avatar name={row.name || row.email || '?'} size="sm" />
-                    <div className="min-w-0 flex-1 basis-40">
-                      <p className="truncate text-sm font-medium text-foreground">{row.name || 'Unnamed account'}</p>
-                      <p className="truncate text-xs text-muted">{row.email ?? 'No email'}</p>
-                    </div>
-                    <Badge tone={row.role === 'teacher' ? 'info' : 'neutral'}>{row.role ?? 'no role'}</Badge>
-                    <span className="w-24 shrink-0 text-right text-xs text-muted-2">{formatRelative(row.createdAt)}</span>
+                  <li key={row.uid}>
+                    <Link
+                      to={`/admin/users/${row.uid}`}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1 py-2.5 transition-colors hover:bg-surface-2"
+                    >
+                      <Avatar name={row.name || row.email || '?'} src={row.photoURL} size="sm" />
+                      <div className="min-w-0 flex-1 basis-40">
+                        <p className="truncate text-sm font-medium text-foreground">{row.name || 'Unnamed account'}</p>
+                        <p className="truncate text-xs text-muted">{row.email ?? 'No email'}</p>
+                      </div>
+                      <Badge tone={row.role === 'teacher' ? 'info' : 'neutral'}>{row.role ?? 'no role'}</Badge>
+                      <span className="w-24 shrink-0 text-right text-xs text-muted-2">{formatRelative(row.createdAt)}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
             )}
           </SectionCard>
 
-          <Card>
-            <div className="border-b border-line p-5 pb-3">
-              <h3 className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
-                <Megaphone className="size-4" aria-hidden /> Send an announcement
-              </h3>
-              <p className="mt-0.5 text-[13px] text-muted">
-                Delivered as an in-app notification to {AUDIENCE_LABEL[audience].toLowerCase()} ({formatNumber(audienceCount)} users). Signed as {me?.name ?? 'the owner'}.
-              </p>
-            </div>
-            <div className="space-y-4 p-5 pt-4">
-              <Field label="Title" required htmlFor="broadcast-title" hint={`${title.length}/120`}>
-                <Input id="broadcast-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="Scheduled maintenance on Sunday" />
-              </Field>
-              <Field label="Message" required htmlFor="broadcast-body" hint={`${body.length}/1000`}>
-                <Textarea id="broadcast-body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={1000} rows={4} placeholder="QnSolv will be briefly unavailable…" />
-              </Field>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <Field label="Audience" htmlFor="broadcast-audience" className="w-full sm:w-56">
-                  <Select id="broadcast-audience" value={audience} onChange={(event) => setAudience(event.target.value as Audience)}>
-                    <option value="all">Everyone</option>
-                    <option value="students">Students only</option>
-                    <option value="teachers">Teachers only</option>
-                  </Select>
-                </Field>
-                <Button onClick={() => void send()} loading={sending} disabled={!title.trim() || !body.trim()}>
-                  <Send aria-hidden /> Send announcement
-                </Button>
-              </div>
-            </div>
-          </Card>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { to: '/admin/users', label: 'Manage users', hint: 'Search, inspect, suspend or remove accounts', icon: Users },
+              { to: '/admin/exams', label: 'Manage exams', hint: 'Review, unpublish or delete any exam', icon: FileText },
+              { to: '/admin/announcements', label: 'Announcements', hint: 'Send an in-app message to everyone', icon: Megaphone },
+            ].map(({ to, label, hint, icon: Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                className="group rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-surface-2"
+              >
+                <Icon className="size-5 text-muted transition-colors group-hover:text-foreground" aria-hidden />
+                <p className="mt-2 text-sm font-semibold text-foreground">{label}</p>
+                <p className="mt-0.5 text-xs leading-5 text-muted">{hint}</p>
+              </Link>
+            ))}
+          </div>
         </>
       )}
     </>

@@ -163,18 +163,107 @@ export interface LatestReleaseResponse {
 /* ───────────── admin ───────────── */
 
 export interface AdminStatsResponse {
-  users: { total: number; students: number; teachers: number; unverified: number };
+  users: { total: number; students: number; teachers: number; unverified: number; banned: number };
   active: { today: number; week: number; month: number };
   content: { exams: number; publishedExams: number; submissions: number; questions: number };
   signups: Array<{ day: string; count: number }>;
   versions: Array<{ version: string; count: number }>;
-  recentUsers: Array<{ uid: string; name: string; email: string | null; role: Role | null; createdAt: number }>;
+  recentUsers: Array<{ uid: string; name: string; email: string | null; role: Role | null; photoURL: string | null; createdAt: number }>;
   generatedAt: number;
 }
 
 export interface BroadcastResponse {
   ok: true;
   sent: number;
+}
+
+/** One row in the admin user directory. */
+export interface AdminUserRow {
+  uid: string;
+  name: string;
+  username: string | null;
+  email: string | null;
+  role: Role | null;
+  photoURL: string | null;
+  publicId: string | null;
+  createdAt: number;
+  lastActiveAt: number;
+  emailVerified: boolean;
+  onboarded: boolean;
+  banned: boolean;
+  platform: string;
+  appVersion: string;
+}
+
+export interface AdminUsersResponse {
+  users: AdminUserRow[];
+  /** Total accounts matching the filters (before pagination). */
+  total: number;
+  generatedAt: number;
+}
+
+export interface AdminUserDetailResponse {
+  user: AdminUserRow & { provider: string; usernameDisplay: string | null };
+  ban: { reason: string; at: number; byName: string } | null;
+  counts: { exams: number; publishedExams: number; submissions: number; roster: number; bankItems: number };
+  recentExams: Array<{ id: string; title: string; subject: string; status: string; createdAt: number; questionCount: number; attempts: number }>;
+  recentSubmissions: Array<{ id: string; examId: string; examTitle: string; status: string; percent: number | null; submittedAt: number | null }>;
+  generatedAt: number;
+}
+
+export type AdminUserAction = 'ban' | 'unban' | 'revoke' | 'delete';
+
+export interface AdminUserActionResponse {
+  ok: true;
+  action: AdminUserAction;
+}
+
+/** One row in the admin exam directory. */
+export interface AdminExamRow {
+  id: string;
+  title: string;
+  subject: string;
+  status: string;
+  ownerUid: string;
+  ownerName: string;
+  ownerEmail: string | null;
+  createdAt: number;
+  updatedAt: number;
+  publishedAt: number | null;
+  questionCount: number;
+  totalMarks: number;
+  assigned: number;
+  attempts: number;
+  avgPercent: number | null;
+}
+
+export interface AdminExamsResponse {
+  exams: AdminExamRow[];
+  total: number;
+  generatedAt: number;
+}
+
+export type AdminExamAction = 'archive' | 'delete';
+
+export interface AdminExamActionResponse {
+  ok: true;
+  action: AdminExamAction;
+}
+
+/** One entry of the admin audit trail. */
+export interface AdminLogEntry {
+  id: string;
+  at: number;
+  actorUid: string;
+  actorName: string;
+  action: string;
+  targetLabel: string;
+  detail: string;
+}
+
+export interface AdminLogResponse {
+  entries: AdminLogEntry[];
+  generatedAt: number;
 }
 
 export interface DeleteAccountResponse {

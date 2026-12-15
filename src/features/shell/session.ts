@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { MeResponse } from '@shared/api-contract';
 import { apiGet, ApiError } from '@/api/client';
 import { useAuth } from '@/stores/authStore';
+import { toast } from '@/stores/toastStore';
 
 interface SessionState {
   me: MeResponse | null;
@@ -18,6 +19,13 @@ export const useSession = create<SessionState>((set) => ({
       const me = await apiGet<MeResponse>('/api/me');
       set({ me, isAdmin: me.isAdmin });
     } catch (err) {
+      // A suspended account is signed out immediately with a clear explanation.
+      if (err instanceof ApiError && err.code === 'banned') {
+        set({ me: null, isAdmin: false });
+        toast.error('Account suspended', err.message);
+        void useAuth.getState().signOut();
+        return;
+      }
       if (!(err instanceof ApiError && err.isNetwork)) set({ me: null, isAdmin: false });
     }
   },

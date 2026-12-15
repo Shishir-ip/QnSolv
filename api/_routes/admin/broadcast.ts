@@ -3,6 +3,7 @@ import { requireMethod, withApi } from '../../_lib/http.js';
 import { parseBody } from '../../_lib/validate.js';
 import { notifyMany } from '../../_lib/notify.js';
 import { adminDb } from '../../_lib/firebase.js';
+import { logAdminAction } from '../../_lib/admin.js';
 import { broadcastBody as schema } from '../../../shared/validation.js';
 import type { BroadcastResponse } from '../../../shared/api-contract.js';
 
@@ -24,6 +25,8 @@ export default withApi(async (req, res) => {
     data: { path: '/about' },
     from: { uid: owner.uid, name: owner.name },
   });
+
+  await logAdminAction(owner, 'broadcast', title.trim(), `Announcement sent to ${sent} user(s) · audience: ${audience ?? 'all'}`);
 
   const body: BroadcastResponse = { ok: true, sent };
   res.status(200).json(body);
