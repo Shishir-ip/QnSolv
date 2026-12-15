@@ -23,16 +23,38 @@ export class UsernameTakenError extends Error {
   }
 }
 
+/** Resolves with the lookup, or rejects after `ms` so a stalled channel can never hang the UI. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('username lookup timed out')), ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 export async function isUsernameTaken(username: string): Promise<boolean> {
   const normalized = normalizeUsername(username);
   if (!normalized) return false;
-  try {
-    const snap = await getDoc(ref.username(normalized));
-    return snap.exists();
-  } catch {
-    // If the lookup fails for network reasons, assume it is free — the final claim is authoritative.
-    return false;
+  // The first lookup right after sign-in can be queued on a Firestore channel that
+  // aborts during the auth-token handshake and is never resent. Retry once with a
+  // fresh request; if that still fails, assume free — the server claim is authoritative.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const snap = await withTimeout(getDoc(ref.username(normalized)), 5000);
+      return snap.exists();
+    } catch {
+      // timeout or network failure — try again, then fall through
+    }
   }
+  return false;
 }
 /**
  * Creates the account's identity. The server checks that the username is really free and

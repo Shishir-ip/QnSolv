@@ -62,7 +62,6 @@ export const useAuth = create<AuthState>((set, get) => ({
         return;
       }
       set({ user, status: 'loading', error: null });
-      touchActivity(user.uid, true);
       unsubscribeUser = onSnapshot(
         ref.user(user.uid),
         (snap) => {
@@ -72,6 +71,9 @@ export const useAuth = create<AuthState>((set, get) => ({
           }
           const record = snap.data() as UserRecord;
           set({ record, status: record.onboarded ? 'ready' : 'needsOnboarding' });
+          // Only touch activity once the record exists — writing to a missing doc
+          // during onboarding aborts the first Firestore channel and stalls lookups.
+          if (record.onboarded) touchActivity(user.uid);
         },
         (err) => {
           console.error('profile snapshot failed', err);
