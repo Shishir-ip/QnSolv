@@ -53,7 +53,9 @@ export const DEFAULT_EXAM_SETTINGS = {
   attempts: 1,
   negativeMarks: 0,
   showScore: true,
-  leaderboard: 'afterDeadline',
+  // No deadline means the exam stays open indefinitely, so the leaderboard
+  // must not depend on a deadline by default.
+  leaderboard: 'immediate',
   requirePassword: false,
   linkSharing: true,
   confirmSubmit: true,

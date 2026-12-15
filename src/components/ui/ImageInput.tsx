@@ -1,4 +1,4 @@
-import { useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
+import { useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
 import { Camera, ImagePlus, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react';
 import { Camera as NativeCamera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { cn } from '@/lib/cn';
@@ -91,25 +91,25 @@ export async function pickImages(source: ImageSource, limit = 1): Promise<File[]
   }
 }
 
-/** Uploads files one by one; a single failure doesn't cancel the rest. `onProgress(-1)` marks the end. */
+/** Uploads files one by one; a single failure doesn't cancel the rest. `onProgress(-1, 0)` marks the end. */
 export async function uploadMany(
   files: File[],
   purpose: ImagePurpose,
   onEach: (url: string, index: number) => void,
-  onProgress?: (index: number) => void,
+  onProgress?: (index: number, pct: number) => void,
 ): Promise<{ failed: number }> {
   let failed = 0;
   for (let index = 0; index < files.length; index++) {
-    onProgress?.(index);
+    onProgress?.(index, 0);
     try {
-      const result = await uploadPickedImage(files[index]!, purpose);
+      const result = await uploadPickedImage(files[index]!, purpose, (pct) => onProgress?.(index, pct));
       onEach(result.url, index);
     } catch (err) {
       failed++;
       toast.error('Upload failed', err instanceof Error ? err.message : 'This image could not be uploaded');
     }
   }
-  onProgress?.(-1);
+  onProgress?.(-1, 0);
   return { failed };
 }
 
@@ -319,25 +319,42 @@ export function MultiImageUploader({
   className,
   primary = 'gallery',
 }: MultiImageUploaderProps) {
-  const [busy, setBusy] = useState<number | null>(null);
+  const [upload, setUpload] = useState<{ index: number; total: number; pct: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const openLightbox = useLightbox((s) => s.open);
   const full = value.length >= max;
+  // Mirror the latest `value` so sequential uploads append to the current list
+  // (and respect mid-upload removals) instead of a stale captured closure.
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
   const add = (files: File[]) => {
+    if (upload) return;
     const room = max - value.length;
-    const accepted = files.slice(0, Math.max(0, room));
-    if (files.length > room) toast.warning(`Only ${max} images allowed`, 'Extra images were skipped.');
+    const accepted = files.slice(0, Math.max(0, Math.min(room, 3)));
+    if (files.length > accepted.length) {
+      if (room < 3) toast.warning(`Only ${max} images allowed`, 'Extra images were skipped.');
+      else toast.warning('Up to 3 images at a time', 'The first 3 were uploaded — add the rest in another batch.');
+    }
     if (accepted.length === 0) return;
+    const total = accepted.length;
+    setUpload({ index: 0, total, pct: 0 });
     void uploadMany(
       accepted,
       purpose,
-      (url) => onChange([...value, url].slice(0, max)),
-      setBusy,
+      (url) => {
+        const next = [...valueRef.current, url].slice(0, max);
+        valueRef.current = next;
+        onChange(next);
+      },
+      (index, pct) => setUpload(index === -1 ? null : { index, total, pct }),
     );
   };
 
-  const openPicker = (source: ImageSource) => void pickImages(source, max - value.length).then(add);
+  const openPicker = (source: ImageSource) => {
+    if (upload) return;
+    void pickImages(source, Math.min(3, max - value.length)).then(add);
+  };
 
   const tile =
     'grid aspect-square cursor-pointer place-items-center rounded-md border border-dashed border-line-strong text-muted transition-colors hover:border-foreground hover:text-foreground disabled:opacity-50 [&_svg]:size-5';
@@ -378,20 +395,27 @@ export function MultiImageUploader({
             )}
           </div>
         ))}
-        {busy !== null && (
+        {upload !== null && (
           <div className="grid aspect-square place-items-center rounded-md bg-surface-2">
             <LoaderCircle className="size-5 animate-spin text-muted" aria-label="Uploading" />
           </div>
         )}
         {!full && !disabled && (
           <>
-            <button type="button" aria-label={`Add image from ${primary}`} onClick={() => openPicker(primary)} className={tile}>
+            <button
+              type="button"
+              aria-label={`Add image from ${primary}`}
+              onClick={() => openPicker(primary)}
+              disabled={upload !== null}
+              className={tile}
+            >
               {primary === 'camera' ? <Camera /> : <ImagePlus />}
             </button>
             <button
               type="button"
               aria-label={`Add image from ${primary === 'camera' ? 'gallery' : 'camera'}`}
               onClick={() => openPicker(primary === 'camera' ? 'gallery' : 'camera')}
+              disabled={upload !== null}
               className={cn(tile, !isNative && primary === 'gallery' && 'hidden')}
             >
               {primary === 'camera' ? <ImagePlus /> : <Camera />}
@@ -399,6 +423,14 @@ export function MultiImageUploader({
           </>
         )}
       </div>
+      {upload !== null && (
+        <div className="mt-2 space-y-1">
+          <Progress value={upload.pct} label="Uploading images" />
+          <span aria-live="polite" className="block text-xs font-medium text-muted tabular">
+            Uploading image {upload.index + 1} of {upload.total}… {Math.round(upload.pct)}%
+          </span>
+        </div>
+      )}
       {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
     </div>
   );

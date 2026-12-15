@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   BookmarkPlus,
   Check,
   CheckCircle2,
@@ -15,10 +17,13 @@ import {
   Plus,
   Save,
   Settings2,
+  Share2,
   Trash2,
+  UserMinus,
+  Users,
 } from 'lucide-react';
-import type { AnswerKey, ExamSettings, Question, QuestionType, ShowAnswersMode } from '@shared/types';
-import type { PasswordResponse, PublishResponse, SyncResponse } from '@shared/api-contract';
+import type { AnswerKey, ExamSettings, Question, QuestionType, RosterEntry, ShowAnswersMode } from '@shared/types';
+import type { AssignResponse, PasswordResponse, PublishResponse, SyncResponse, UnassignResponse } from '@shared/api-contract';
 import { LIMITS } from '@shared/constants';
 import {
   createAnswerKey,
@@ -31,9 +36,12 @@ import {
   sortQuestions,
 } from '@shared/questions';
 import { newQuestionId } from '@shared/ids';
-import { apiPost } from '@/api/client';
+import { ApiError, apiPost } from '@/api/client';
 import { createExam, loadExamBundle, saveQuestions, updateExam, type ExamPatch } from '@/data/exams';
 import { bankItemToWrites, parseQuickImport, saveBankItem } from '@/data/bank';
+import { searchProfiles } from '@/data/onboarding';
+import { addStudents, useRoster } from '@/data/roster';
+import { cn } from '@/lib/cn';
 import { useAuth } from '@/stores/authStore';
 import { confirm, useLeaveGuard } from '@/stores/confirmStore';
 import { describeError, toast } from '@/stores/toastStore';
@@ -48,11 +56,14 @@ import { Modal } from '@/components/ui/Overlay';
 import { PageHeader } from '@/components/kit/PageHeader';
 import { AnswerInput, PassagePanel, QuestionImages, RichText, typeLabel } from '@/components/exam';
 import { fromLocalInputValue, pluralize, toLocalInputValue } from '@/lib/format';
-import { useBank } from '../lib/hooks';
+import { useBank, useExamAccess } from '../lib/hooks';
 import { links } from '../lib/links';
+import { SearchInput, StudentCell } from '../lib/ui';
 import { QuestionEditor } from './QuestionEditor';
 
 type BuilderTab = 'details' | 'questions' | 'settings' | 'preview';
+const TAB_ORDER: BuilderTab[] = ['details', 'questions', 'settings', 'preview'];
+const TAB_LABELS: Record<BuilderTab, string> = { details: 'Details', questions: 'Questions', settings: 'Settings', preview: 'Preview' };
 
 export function ExamBuilderPage() {
   const { examId } = useParams();
@@ -83,7 +94,7 @@ export function ExamBuilderPage() {
     attempts: 1,
     negativeMarks: 0,
     showScore: true,
-    leaderboard: 'afterDeadline',
+    leaderboard: 'immediate',
     requirePassword: false,
     linkSharing: true,
     confirmSubmit: true,
@@ -104,6 +115,21 @@ export function ExamBuilderPage() {
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [newPassword, setNewPassword] = useState('');
+
+  // Wizard validation: red banner + per-question highlights when a step is incomplete.
+  const [alert, setAlert] = useState<{ messages: string[]; questionIds: string[] } | null>(null);
+  const [titleMissing, setTitleMissing] = useState(false);
+
+  // Assign students directly from the Settings step (same flow as the Share page).
+  const accessLive = useExamAccess(examId ?? '');
+  const roster = useRoster();
+  const [assignSearch, setAssignSearch] = useState('');
+  const [assignResults, setAssignResults] = useState<RosterEntry[]>([]);
+  const [assignSearching, setAssignSearching] = useState(false);
+  const [assignBusy, setAssignBusy] = useState(false);
+  const assigned = accessLive.data ?? [];
+  const assignedIds = useMemo(() => new Set(assigned.map((a) => a.uid)), [assigned]);
+  const rosterIds = useMemo(() => new Set((roster ?? []).map((r) => r.uid)), [roster]);
 
   const autosaveTimer = useRef<number | null>(null);
   useLeaveGuard(dirty && !saving, 'Leave the exam builder? Unsaved question edits will be lost.');
@@ -221,9 +247,17 @@ export function ExamBuilderPage() {
       if (!id) return;
       const res = await apiPost<PublishResponse>('/api/exams/publish', { examId: id });
       setStatus('published');
+      setAlert(null);
+      setTab('preview');
       toast.success('Exam published', `${pluralize(res.questionCount, 'question')} · ${res.totalMarks} marks ready.`);
     } catch (err) {
-      toast.error('Could not publish exam', describeError(err));
+      if (err instanceof ApiError && err.code === 'exam_not_ready') {
+        const problems = (err.details as { problems?: string[] } | undefined)?.problems ?? [err.message];
+        routeProblems(problems);
+        toast.warning('Exam not ready', 'The items that need fixing are highlighted in red.');
+      } else {
+        toast.error('Could not publish exam', describeError(err));
+      }
     } finally {
       setPublishing(false);
     }
@@ -252,6 +286,160 @@ export function ExamBuilderPage() {
     });
     return out;
   }, [childrenOf, keys, topLevel]);
+
+  const highlightIds = useMemo(() => new Set(alert?.questionIds ?? []), [alert]);
+
+  // Mirrors the server's publish rules so problems surface before the round-trip.
+  const settingsProblems = useCallback((): string[] => {
+    const out: string[] = [];
+    if (settings.startsAt !== null && settings.deadlineAt !== null && settings.deadlineAt <= settings.startsAt) {
+      out.push('The deadline must be later than the start time.');
+    }
+    if (settings.showAnswers === 'afterDeadline' && settings.deadlineAt === null) {
+      out.push('"Show answers after the deadline" needs a deadline. Set one or pick another option.');
+    }
+    if (settings.leaderboard === 'afterDeadline' && settings.deadlineAt === null) {
+      out.push('"Leaderboard after the deadline" needs a deadline. Set one or pick another option.');
+    }
+    const subset = settings.randomSubset ?? 0;
+    if (subset > 0 && subset > topLevel.length) {
+      out.push(`The random subset (${subset}) is larger than the number of questions (${topLevel.length}).`);
+    }
+    return out;
+  }, [settings, topLevel.length]);
+
+  const scrollToQuestion = (id: string) => {
+    window.setTimeout(() => document.getElementById(`q-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+  };
+
+  const goNext = () => {
+    if (tab === 'details') {
+      if (!title.trim()) {
+        setTitleMissing(true);
+        setAlert({ messages: ['Add an exam title so students can recognise it.'], questionIds: [] });
+        window.setTimeout(() => document.getElementById('exam-title')?.focus(), 60);
+        return;
+      }
+      setTitleMissing(false);
+    }
+    if (tab === 'questions') {
+      if (topLevel.length === 0) {
+        setAlert({ messages: ['Add at least one question to continue.'], questionIds: [] });
+        setShowAddMenu(true);
+        return;
+      }
+      if (incompleteList.length > 0) {
+        setAlert({
+          messages: ['These questions are missing text, options or answer keys — complete them to continue:', ...incompleteList.map((i) => i.label)],
+          questionIds: incompleteList.map((i) => questions.find((x) => x.id === i.id)?.parentId ?? i.id),
+        });
+        scrollToQuestion(incompleteList[0]!.id);
+        return;
+      }
+    }
+    if (tab === 'settings') {
+      const problems = settingsProblems();
+      if (problems.length > 0) {
+        setAlert({ messages: problems, questionIds: [] });
+        return;
+      }
+    }
+    setAlert(null);
+    const next = TAB_ORDER[TAB_ORDER.indexOf(tab) + 1];
+    if (next) {
+      setTab(next);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const goBack = () => {
+    setAlert(null);
+    const prev = TAB_ORDER[TAB_ORDER.indexOf(tab) - 1];
+    if (prev) {
+      setTab(prev);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  /** Routes server publish problems to the exact tab/question and highlights them in red. */
+  const routeProblems = (problems: string[]) => {
+    const flat = topLevel.flatMap((q) => (q.type === 'passage' ? [q, ...childrenOf(q.id)] : [q]));
+    const questionIds: string[] = [];
+    const first = problems[0] ?? '';
+    const target: BuilderTab = /^Question \d+|^Add at least one question/i.test(first) ? 'questions' : 'settings';
+    problems.forEach((p) => {
+      const m = p.match(/^Question (\d+)/);
+      if (m) {
+        const q = flat[Number(m[1]) - 1];
+        if (q) questionIds.push(q.parentId ?? q.id);
+      }
+    });
+    setTab(target);
+    setAlert({ messages: problems, questionIds });
+    if (target === 'questions' && questionIds.length > 0) scrollToQuestion(questionIds[0]!);
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const runAssignSearch = async () => {
+    const q = assignSearch.trim();
+    if (q.length < 2) return;
+    setAssignSearching(true);
+    try {
+      const profiles = await searchProfiles(q, 'student', 20);
+      setAssignResults(
+        profiles.map((p) => ({
+          uid: p.uid,
+          name: p.name,
+          username: p.username,
+          publicId: p.publicId,
+          photoURL: p.photoURL,
+          email: null,
+          role: p.role,
+          addedAt: Date.now(),
+          examsAssigned: 0,
+        })),
+      );
+    } catch (err) {
+      toast.error('Search failed', describeError(err));
+    } finally {
+      setAssignSearching(false);
+    }
+  };
+
+  const assignUids = async (uids: string[]) => {
+    if (uids.length === 0) return;
+    setAssignBusy(true);
+    try {
+      const id = await saveAll(false);
+      if (!id) return;
+      const res = await apiPost<AssignResponse>('/api/exams/assign', { examId: id, uids });
+      toast.success(res.assigned > 0 ? `Assigned ${pluralize(res.assigned, 'student')}` : 'Already assigned', 'They will see the exam as soon as it is published.');
+    } catch (err) {
+      toast.error('Could not assign students', describeError(err));
+    } finally {
+      setAssignBusy(false);
+    }
+  };
+
+  const unassignStudent = async (studentUid: string, name: string) => {
+    const ok = await confirm({
+      title: `Remove ${name}?`,
+      description: 'They will no longer see this exam in their inbox unless they rejoin through a shared link.',
+      confirmLabel: 'Remove student',
+      destructive: true,
+      icon: UserMinus,
+    });
+    if (!ok || !examId) return;
+    setAssignBusy(true);
+    try {
+      await apiPost<UnassignResponse>('/api/exams/unassign', { examId, uids: [studentUid] });
+      toast.success(`${name} removed`);
+    } catch (err) {
+      toast.error('Could not remove student', describeError(err));
+    } finally {
+      setAssignBusy(false);
+    }
+  };
 
   const syncPassageMarks = (list: Question[], passageId: string): Question[] => {
     const sum = list.filter((x) => x.parentId === passageId).reduce((s, x) => s + x.marks, 0);
@@ -444,6 +632,10 @@ export function ExamBuilderPage() {
   }
 
   const totalMarks = topLevel.reduce((s, q) => s + q.marks, 0);
+  const liveSettingsProblems = settingsProblems();
+  const deadlineProblem = liveSettingsProblems.find((p) => /deadline/i.test(p));
+  const subsetProblem = liveSettingsProblems.find((p) => /subset/i.test(p));
+  const unassignedRoster = (roster ?? []).filter((r) => !assignedIds.has(r.uid));
 
   return (
     <div className="space-y-6 pb-16">
@@ -499,7 +691,10 @@ export function ExamBuilderPage() {
 
       <Tabs<BuilderTab>
         value={tab}
-        onChange={setTab}
+        onChange={(t) => {
+          setTab(t);
+          setAlert(null);
+        }}
         items={[
           { value: 'details', label: 'Details', icon: FileText },
           { value: 'questions', label: 'Questions', icon: ListChecks, count: topLevel.length },
@@ -508,15 +703,31 @@ export function ExamBuilderPage() {
         ]}
       />
 
+      {alert && (
+        <div role="alert" className="space-y-2 rounded-xl border border-danger/50 bg-danger-soft/60 p-4">
+          <p className="flex items-center gap-2 text-sm font-semibold text-danger">
+            <AlertCircle className="size-4 shrink-0" aria-hidden /> Fix these to continue
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-danger">
+            {alert.messages.map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* ───── Details ───── */}
       {tab === 'details' && (
         <Card className="space-y-5 p-5 sm:p-6">
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Exam title" required>
+            <Field label="Exam title" required error={titleMissing && !title.trim() ? 'Add a title to continue.' : undefined}>
               <Input
+                id="exam-title"
                 value={title}
+                invalid={titleMissing && !title.trim()}
                 onChange={(e) => {
                   setTitle(e.target.value);
+                  setTitleMissing(false);
                   setDirty(true);
                 }}
                 placeholder="e.g. Physics Midterm — Chapter 4"
@@ -667,31 +878,35 @@ export function ExamBuilderPage() {
                 />
               </Card>
             ) : (
-              topLevel.map((q, idx) => (
-                <QuestionEditor
-                  key={q.id}
-                  question={q}
-                  index={idx}
-                  total={topLevel.length}
-                  answerKey={keys[q.id] ?? createAnswerKey(q.type)}
-                  childQuestions={q.type === 'passage' ? childrenOf(q.id) : undefined}
-                  keys={keys}
-                  defaultNegative={settings.negativeMarks}
-                  onChange={updateQuestion}
-                  onKeyChange={updateKey}
-                  onMove={(d) => moveTopLevel(idx, d)}
-                  onDuplicate={() => duplicateQuestion(q)}
-                  onDelete={() => void deleteQuestion(q)}
-                  onSaveToBank={() => void handleSaveToBank(q)}
-                  onAddChild={(pid, type) => addQuestion(type, pid)}
-                  onChangeChild={updateQuestion}
-                  onDeleteChild={(cid) => {
-                    const child = questions.find((x) => x.id === cid);
-                    if (child) void deleteQuestion(child);
-                  }}
-                  onMoveChild={moveChild}
-                />
-              ))
+              topLevel.map((q, idx) => {
+                const flagged = highlightIds.has(q.id) && incompleteList.some((i) => i.id === q.id || questions.find((x) => x.id === i.id)?.parentId === q.id);
+                return (
+                  <div key={q.id} className={cn(flagged && 'rounded-2xl ring-2 ring-danger ring-offset-2 ring-offset-background')}>
+                    <QuestionEditor
+                      question={q}
+                      index={idx}
+                      total={topLevel.length}
+                      answerKey={keys[q.id] ?? createAnswerKey(q.type)}
+                      childQuestions={q.type === 'passage' ? childrenOf(q.id) : undefined}
+                      keys={keys}
+                      defaultNegative={settings.negativeMarks}
+                      onChange={updateQuestion}
+                      onKeyChange={updateKey}
+                      onMove={(d) => moveTopLevel(idx, d)}
+                      onDuplicate={() => duplicateQuestion(q)}
+                      onDelete={() => void deleteQuestion(q)}
+                      onSaveToBank={() => void handleSaveToBank(q)}
+                      onAddChild={(pid, type) => addQuestion(type, pid)}
+                      onChangeChild={updateQuestion}
+                      onDeleteChild={(cid) => {
+                        const child = questions.find((x) => x.id === cid);
+                        if (child) void deleteQuestion(child);
+                      }}
+                      onMoveChild={moveChild}
+                    />
+                  </div>
+                );
+              })
             )}
 
             {topLevel.length > 0 && (
@@ -731,11 +946,28 @@ export function ExamBuilderPage() {
                   onChange={(e) => patchSettings({ startsAt: fromLocalInputValue(e.target.value) })}
                 />
               </Field>
-              <Field label="Deadline (optional)">
+              <Field
+                label="Deadline (optional)"
+                hint="Leave blank = no deadline. The exam stays available indefinitely."
+                error={deadlineProblem}
+              >
                 <Input
                   type="datetime-local"
+                  invalid={!!deadlineProblem}
                   value={settings.deadlineAt ? toLocalInputValue(settings.deadlineAt) : ''}
-                  onChange={(e) => patchSettings({ deadlineAt: fromLocalInputValue(e.target.value) })}
+                  onChange={(e) => {
+                    const deadlineAt = fromLocalInputValue(e.target.value);
+                    const patch: Partial<ExamSettings> = { deadlineAt };
+                    // No deadline = always available: deadline-gated releases would never fire.
+                    if (deadlineAt === null) {
+                      if (settings.showAnswers === 'afterDeadline') patch.showAnswers = 'afterFinish';
+                      if (settings.leaderboard === 'afterDeadline') patch.leaderboard = 'immediate';
+                      if (patch.showAnswers || patch.leaderboard) {
+                        toast.success('Deadline removed', 'The exam is now always available; answers and the leaderboard no longer wait for a deadline.');
+                      }
+                    }
+                    patchSettings(patch);
+                  }}
                 />
               </Field>
             </div>
@@ -771,11 +1003,12 @@ export function ExamBuilderPage() {
                 </Select>
               </Field>
             </div>
-            <Field label="Random subset of questions per student (blank = all)">
+            <Field label="Random subset of questions per student (blank = all)" error={subsetProblem}>
               <Input
                 type="number"
                 min={1}
                 max={Math.max(1, topLevel.length)}
+                invalid={!!subsetProblem}
                 value={settings.randomSubset ?? ''}
                 onChange={(e) => patchSettings({ randomSubset: e.target.value.trim() ? Math.max(1, Number(e.target.value)) : null })}
                 placeholder="All questions"
@@ -813,12 +1046,122 @@ export function ExamBuilderPage() {
               <Textarea rows={3} value={settings.instructions} onChange={(e) => patchSettings({ instructions: e.target.value })} placeholder="Calculator allowed, show working on written questions…" maxLength={LIMITS.maxInstructionsLength} />
             </Field>
           </Card>
+
+          {/* ───── Assign students (same flow as the Share page) ───── */}
+          <Card className="space-y-4 p-5 lg:col-span-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <Users className="size-4" aria-hidden /> Assign students (optional)
+              </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Assigned students see the exam in their inbox as soon as it is published. You can also assign later from the Share page.
+              </p>
+            </div>
+
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runAssignSearch();
+              }}
+            >
+              <SearchInput value={assignSearch} onChange={setAssignSearch} placeholder="Name, @username or ID…" className="flex-1" />
+              <Button type="submit" variant="primary" size="md" loading={assignSearching} disabled={assignSearch.trim().length < 2}>
+                Search
+              </Button>
+            </form>
+
+            {assignResults.length > 0 && (
+              <div className="divide-y divide-line rounded-lg border border-line">
+                {assignResults.map((s) => {
+                  const isAssigned = assignedIds.has(s.uid);
+                  const inRoster = rosterIds.has(s.uid);
+                  return (
+                    <div key={s.uid} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                      <StudentCell name={s.name} username={s.username} publicId={s.publicId} photoURL={s.photoURL} />
+                      <div className="flex items-center gap-1.5">
+                        {!inRoster && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={assignBusy}
+                            onClick={() => {
+                              setAssignBusy(true);
+                              void addStudents([s.uid])
+                                .then(() => toast.success('Saved to your students list'))
+                                .catch((err) => toast.error('Could not save student', describeError(err)))
+                                .finally(() => setAssignBusy(false));
+                            }}
+                          >
+                            Save
+                          </Button>
+                        )}
+                        <Button variant={isAssigned ? 'ghost' : 'secondary'} size="sm" disabled={assignBusy || isAssigned} onClick={() => void assignUids([s.uid])}>
+                          {isAssigned ? 'Assigned' : 'Assign'}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {unassignedRoster.length > 0 && (
+              <div className="border-t border-line pt-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">From your saved roster</h3>
+                  <Button variant="secondary" size="sm" disabled={assignBusy} onClick={() => void assignUids(unassignedRoster.map((r) => r.uid))}>
+                    <Users aria-hidden /> Assign all ({unassignedRoster.length})
+                  </Button>
+                </div>
+                <div className="max-h-48 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+                  {unassignedRoster.map((r) => (
+                    <div key={r.uid} className="flex items-center justify-between gap-2 px-3 py-2">
+                      <StudentCell name={r.name} username={r.username} publicId={r.publicId} photoURL={r.photoURL} />
+                      <Button variant="secondary" size="sm" disabled={assignBusy} onClick={() => void assignUids([r.uid])}>
+                        Assign
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {assigned.length > 0 && (
+              <div className="border-t border-line pt-3">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Assigned ({assigned.length})</h3>
+                <div className="max-h-48 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+                  {assigned.map((s) => (
+                    <div key={s.uid} className="flex items-center justify-between gap-2 px-3 py-2">
+                      <StudentCell name={s.name} username={s.username} publicId={s.publicId} photoURL={s.photoURL} />
+                      <Button variant="danger-ghost" size="sm" disabled={assignBusy} onClick={() => void unassignStudent(s.uid, s.name)}>
+                        <UserMinus aria-hidden /> Remove
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
         </div>
       )}
 
       {/* ───── Preview ───── */}
       {tab === 'preview' && (
         <div className="mx-auto max-w-3xl space-y-5">
+          {status === 'published' && examId && (
+            <Card className="flex flex-wrap items-center justify-between gap-3 border-success/40 bg-success-soft/40 p-5">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <CheckCircle2 className="size-4 text-success" aria-hidden /> This exam is live
+                </h2>
+                <p className="mt-0.5 text-xs text-muted">Share the link or assign students so they can take it.</p>
+              </div>
+              <Link to={links.shareExam(examId)} className={buttonLinkClass('primary', 'md')}>
+                <Share2 aria-hidden /> Share exam
+              </Link>
+            </Card>
+          )}
           <Card className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge tone="info">Student preview (answer keys hidden)</Badge>
@@ -868,6 +1211,44 @@ export function ExamBuilderPage() {
           )}
         </div>
       )}
+
+      {/* ───── Wizard step navigation ───── */}
+      <div className="sticky bottom-20 z-30 lg:bottom-4">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface/95 p-3 shadow-sm backdrop-blur">
+          <Button variant="secondary" size="md" disabled={tab === 'details'} onClick={goBack}>
+            <ArrowLeft aria-hidden /> Back
+          </Button>
+          <span className="hidden text-xs font-medium text-muted sm:block">
+            Step {TAB_ORDER.indexOf(tab) + 1} of {TAB_ORDER.length} · {TAB_LABELS[tab]}
+          </span>
+          {tab !== 'preview' ? (
+            <Button variant="primary" size="md" onClick={goNext}>
+              Next <ArrowRight aria-hidden />
+            </Button>
+          ) : status === 'published' ? (
+            <Button
+              variant="primary"
+              size="md"
+              loading={publishing}
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Publish updates to students?',
+                  description: 'Assigned students will be notified that the exam was updated.',
+                  confirmLabel: 'Publish updates',
+                  icon: Globe,
+                });
+                if (ok) await saveAll(true);
+              }}
+            >
+              <Globe aria-hidden /> Publish updates
+            </Button>
+          ) : (
+            <Button variant="primary" size="md" loading={publishing} disabled={topLevel.length === 0} onClick={() => void handlePublish()}>
+              <Globe aria-hidden /> Publish exam
+            </Button>
+          )}
+        </div>
+      </div>
 
       {/* ───── Import from Question Bank Modal ───── */}
       <Modal open={bankModalOpen} onClose={() => setBankModalOpen(false)} title="Import from Question Bank" size="lg">

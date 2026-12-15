@@ -1,7 +1,7 @@
 {
   "name": "qnsolv",
   "private": true,
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "QnSolv — teachers share exams, students solve them. Web + Android.",
   "type": "module",
   "engines": {

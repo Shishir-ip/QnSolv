@@ -29,7 +29,7 @@ function formatBytes(bytes: number): string {
 }
 
 /** Scannable QR for the website, drawn as one SVG path. */
-function SiteQr({ size = 148 }: { size?: number }) {
+function SiteQr({ className }: { className?: string }) {
   const matrix = useMemo(() => qrMatrix(SITE_URL), []);
   const path = useMemo(() => {
     const parts: string[] = [];
@@ -42,7 +42,7 @@ function SiteQr({ size = 148 }: { size?: number }) {
   }, [matrix]);
   const dim = matrix.length;
   return (
-    <svg viewBox={`0 0 ${dim} ${dim}`} width={size} height={size} role="img" aria-label={`QR code linking to ${SITE_URL}`} className="rounded-lg bg-white p-0">
+    <svg viewBox={`0 0 ${dim} ${dim}`} width="100%" height="100%" role="img" aria-label={`QR code linking to ${SITE_URL}`} className={className}>
       <rect width={dim} height={dim} fill="#ffffff" />
       <path d={path} fill="#0a0a0a" />
     </svg>
@@ -271,9 +271,11 @@ export function DownloadPage() {
                 <Link to="/" className={buttonLinkClass('secondary', 'md')}>
                   <Globe aria-hidden /> Use it in the browser
                 </Link>
-                <div className="mt-auto flex w-full items-center gap-4 rounded-lg border border-line bg-surface-2/60 p-3">
-                  <SiteQr size={104} />
-                  <p className="text-xs leading-5 text-muted">
+                <div className="mt-auto flex w-full flex-col items-center gap-3 rounded-lg border border-line bg-surface-2/60 p-4">
+                  <div className="w-44 rounded-xl bg-white p-3 sm:w-52">
+                    <SiteQr className="block aspect-square" />
+                  </div>
+                  <p className="max-w-xs text-center text-xs leading-5 text-muted">
                     Scan with your phone camera to open <span className="font-medium text-foreground">{SITE_URL.replace(/^https?:\/\//, '')}</span> on the go.
                   </p>
                 </div>
