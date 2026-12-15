@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, CircleOff, ClipboardCheck, Hash, Hourglass, Inbox, type LucideIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Check, CircleOff, ClipboardCheck, Hash, Hourglass, Inbox, Smartphone, type LucideIcon } from 'lucide-react';
+import { isNative } from '@/platform';
+import { buttonLinkClass } from '@/components/ui/Button';
 import type { InboxEntry } from '@shared/types';
 import { useAuth } from '@/stores/authStore';
 import { useNetwork } from '@/stores/netStore';
@@ -248,6 +251,13 @@ export function StudentHomePage() {
             {record?.username && <span className="text-muted">@{record.username}</span>}
             {record?.publicId && <IdChip id={record.publicId} />}
           </span>
+        }
+        actions={
+          !isNative ? (
+            <Link to="/download" className={buttonLinkClass('secondary', 'md')}>
+              <Smartphone aria-hidden /> Get the app
+            </Link>
+          ) : undefined
         }
       />
 

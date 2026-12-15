@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Download, LogOut, Monitor, Moon, RefreshCw, Sun, Trash2, TriangleAlert } from 'lucide-react';
+import { Download, ExternalLink, LogOut, Monitor, Moon, RefreshCw, Smartphone, Sun, Trash2, TriangleAlert } from 'lucide-react';
+import { FacebookIcon, GithubIcon, InstagramIcon } from '@/components/brand/BrandIcons';
 import type { ThemePreference } from '@shared/types';
 import type { DeleteAccountResponse } from '@shared/api-contract';
 import { authErrorMessage } from '@shared/account';
@@ -74,7 +75,8 @@ export function SettingsPage() {
   }, [uid]);
 
   useEffect(() => {
-    void check();
+    // Only the Android app installs updates; the web is always the latest deployment.
+    if (isNative) void check();
   }, [check]);
 
   if (!record || !settings) return null;
@@ -245,16 +247,18 @@ export function SettingsPage() {
             label="Push notifications"
             description="New exams, marking results and reminders — even when the app is closed."
           />
-          <Switch
-            checked={settings.haptics}
-            onChange={changeHaptics}
-            disabled={!isNative}
-            label="Haptic feedback"
-            description={isNative ? 'Small vibrations for taps and selections.' : 'Available in the Android app.'}
-          />
+          {isNative && (
+            <Switch
+              checked={settings.haptics}
+              onChange={changeHaptics}
+              label="Haptic feedback"
+              description="Small vibrations for taps and selections."
+            />
+          )}
         </CardContent>
       </Card>
 
+      {isNative && (
       <Card>
         <CardHeader>
           <div>
@@ -301,6 +305,64 @@ export function SettingsPage() {
           <Button variant="secondary" onClick={() => void check({ force: true })} loading={checking}>
             <RefreshCw aria-hidden /> Check for updates
           </Button>
+        </CardContent>
+      </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>About & links</CardTitle>
+            <CardDescription>
+              QnSolv v{APP_VERSION} ({platformName}) — questions, solved.
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <nav aria-label="About and links" className="divide-y divide-line">
+            {!isNative && (
+              <Link to="/download" className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-2/60">
+                <Smartphone className="size-4 shrink-0 text-muted" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  Get the Android app
+                  <span className="block text-xs font-normal text-muted">Download the APK and install it on your phone.</span>
+                </span>
+                <ExternalLink className="size-3.5 shrink-0 text-muted" aria-hidden />
+              </Link>
+            )}
+            <a href="https://github.com/Shishir-ip/QnSolv" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-2/60">
+              <GithubIcon className="size-4 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1">
+                Project repository
+                <span className="block text-xs font-normal text-muted">Source code, releases and changelogs on GitHub.</span>
+              </span>
+              <ExternalLink className="size-3.5 shrink-0 text-muted" aria-hidden />
+            </a>
+            <a href="https://github.com/Shishir-ip" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-2/60">
+              <GithubIcon className="size-4 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1">
+                Developer — Shishir
+                <span className="block text-xs font-normal text-muted">github.com/Shishir-ip</span>
+              </span>
+              <ExternalLink className="size-3.5 shrink-0 text-muted" aria-hidden />
+            </a>
+            <a href="https://www.instagram.com/shiishiirr_" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-2/60">
+              <InstagramIcon className="size-4 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1">
+                Instagram
+                <span className="block text-xs font-normal text-muted">@shiishiirr_ — say hello.</span>
+              </span>
+              <ExternalLink className="size-3.5 shrink-0 text-muted" aria-hidden />
+            </a>
+            <a href="https://www.facebook.com/imshishr" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-2/60">
+              <FacebookIcon className="size-4 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1">
+                Facebook
+                <span className="block text-xs font-normal text-muted">facebook.com/imshishr</span>
+              </span>
+              <ExternalLink className="size-3.5 shrink-0 text-muted" aria-hidden />
+            </a>
+          </nav>
         </CardContent>
       </Card>
 

@@ -29,6 +29,7 @@ export function OnboardingPage() {
   const [username, setUsername] = useState(suggestFrom(user?.displayName ?? user?.email ?? ''));
   const [usernameValid, setUsernameValid] = useState(false);
   const [forcedTaken, setForcedTaken] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -46,8 +47,9 @@ export function OnboardingPage() {
   const progress = (n: number) => (step === 'role' ? n === 1 : step === 'profile' ? n <= 2 : true);
 
   const submitProfile = async () => {
-    const nameError = validateName(name);
-    if (nameError) return setError(nameError);
+    const nameProblem = validateName(name);
+    setNameError(nameProblem);
+    if (nameProblem) return;
     const usernameError = validateUsername(username);
     if (usernameError || !usernameValid) return setError(usernameError ?? 'Please choose an available username');
     setBusy(true);
@@ -106,8 +108,20 @@ export function OnboardingPage() {
             <p className="mt-1.5 text-sm leading-6 text-muted">Your name is what people see. Your username is how teachers and students find you.</p>
 
             <div className="mt-6 space-y-4">
-              <Field label="Full name" htmlFor="ob-name">
-                <Input id="ob-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Nusrat Jahan" autoComplete="name" autoCapitalize="words" maxLength={60} />
+              <Field label="Full name" htmlFor="ob-name" error={nameError}>
+                <Input
+                  id="ob-name"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setNameError(null);
+                  }}
+                  placeholder="e.g. Nusrat Jahan"
+                  autoComplete="name"
+                  autoCapitalize="words"
+                  maxLength={60}
+                  invalid={!!nameError}
+                />
               </Field>
               <UsernameField
                 value={username}

@@ -71,7 +71,7 @@ export function cleanName(input: string): string {
 export function validateName(input: string): string | null {
   const name = cleanName(input);
   if (name.length < LIMITS.nameMinLength) return 'Please enter your full name';
-  if (!/^[\p{L}][\p{L}\p{M} .'-]*$/u.test(name)) return 'Only letters, spaces, . \' and - are allowed';
+  if (!/^[\p{L}][\p{L}\p{M}\p{N} .'-]*$/u.test(name)) return 'Only letters, numbers, spaces, . \' and - are allowed';
   return null;
 }
 

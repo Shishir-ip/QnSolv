@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCheck, ChevronRight, ClipboardCheck, FileText, LibraryBig, Plus, Share2, Users, type LucideIcon } from 'lucide-react';
+import { CheckCheck, ChevronRight, ClipboardCheck, FileText, LibraryBig, Plus, Share2, Smartphone, Users, type LucideIcon } from 'lucide-react';
+import { isNative } from '@/platform';
 import type { Exam, Submission } from '@shared/types';
 import { useAuth } from '@/stores/authStore';
 import { useRoster } from '@/data/roster';
@@ -299,14 +300,21 @@ export function TeacherHomePage() {
         }
         description="Here's how your exams are going."
         actions={
-          <Link
-            to={links.profile}
-            aria-label="Your profile"
-            className="inline-flex h-10 max-w-full items-center gap-2 rounded-full border border-line bg-surface pl-1 pr-3.5 text-sm font-medium text-foreground transition-colors duration-200 hover:border-line-strong hover:bg-surface-2"
-          >
-            <Avatar name={record?.name} src={record?.photoURL} size="sm" />
-            <span className="max-w-36 truncate">{record ? `@${record.usernameDisplay ?? record.username ?? record.name}` : 'Your profile'}</span>
-          </Link>
+          <>
+            {!isNative && (
+              <Link to="/download" className={buttonLinkClass('secondary', 'md')}>
+                <Smartphone aria-hidden /> Get the app
+              </Link>
+            )}
+            <Link
+              to={links.profile}
+              aria-label="Your profile"
+              className="inline-flex h-10 max-w-full items-center gap-2 rounded-full border border-line bg-surface pl-1 pr-3.5 text-sm font-medium text-foreground transition-colors duration-200 hover:border-line-strong hover:bg-surface-2"
+            >
+              <Avatar name={record?.name} src={record?.photoURL} size="sm" />
+              <span className="max-w-36 truncate">{record ? `@${record.usernameDisplay ?? record.username ?? record.name}` : 'Your profile'}</span>
+            </Link>
+          </>
         }
       />
 
