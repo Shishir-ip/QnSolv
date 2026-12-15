@@ -51,7 +51,8 @@ export function UsernameField({
 
   useEffect(() => {
     let cancelled = false;
-    if (!normalized || !validateUsername(normalized)) return;
+    // validateUsername returns an error string, or null when the name is well-formed.
+    if (!normalized || validateUsername(normalized)) return;
     void isUsernameTaken(normalized).then((taken) => {
       if (!cancelled) setChecked({ name: normalized, taken });
     });
@@ -67,9 +68,11 @@ export function UsernameField({
 
   const formatInvalid = value.trim().length > 0 && !!formatError;
   const isReserved = formatError === 'This username is reserved';
-  const checking = !!normalized && !formatError && normalizeUsername(value) === normalized && (!checked || checked.name !== normalized);
   const taken = formatError ? false : forcedTaken === normalizedLive || (!!normalizedLive && checked?.name === normalizedLive && checked.taken);
-  const available = !formatError && !checking && !taken && normalizedLive.length > 0 && checked?.name === normalizedLive && !checked.taken;
+  const available = !formatError && !taken && normalizedLive.length > 0 && checked?.name === normalizedLive && !checked.taken;
+  // Anything well-formed that is not yet confirmed free is still checking — including
+  // the debounce window before a lookup starts. Never fall through to "available".
+  const checking = !formatError && !taken && !available && normalizedLive.length > 0;
 
   const status: UsernameStatus = !value.trim() ? 'empty' : formatError ? 'invalid' : checking ? 'checking' : taken ? 'taken' : 'available';
 
