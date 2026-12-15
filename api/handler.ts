@@ -2,7 +2,9 @@
  * Single Vercel Serverless Function dispatching every /api/* route to its handler.
  * The Hobby plan allows at most 12 functions per deployment; the handlers live in
  * api/_routes/ (underscore-prefixed, never deployed on their own) and are bundled here.
- * scripts/dev-api.ts serves the same handlers individually for local development.
+ * vercel.json rewrites /api/:path* to /api/handler?__path=:path*, so the original route
+ * arrives in the __path query parameter. scripts/dev-api.ts serves the same handlers
+ * individually for local development.
  */
 import type { ApiHandler, ApiRequest, ApiResponse } from './_lib/types.js';
 import h_account_delete from './_routes/account/delete.js';
@@ -58,7 +60,13 @@ const routes: Record<string, ApiHandler> = {
 };
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
-  const pathname = (req.url ?? '').split('?')[0]?.replace(/\/+$/, '') ?? '';
+  // The vercel.json rewrite forwards the original route as __path; fall back to the
+  // request URL when the function is hit directly (e.g. local dev or /api/handler).
+  const raw = req.query?.__path;
+  const forwarded = Array.isArray(raw) ? raw.join('/') : raw;
+  const pathname = forwarded
+    ? `/api/${forwarded}`.replace(/\/+$/, '')
+    : ((req.url ?? '').split('?')[0]?.replace(/\/+$/, '') ?? '');
   const route = routes[pathname];
   if (!route) {
     res.status(404).json({ error: { code: 'not_found', message: `No API function at ${pathname}.` } });
