@@ -32,7 +32,7 @@ pubsub-debug.log
 storage-debug.log
 *.log
 .firebase/
-android/app/google-services.json
+# google-services.json holds public client identifiers only (API key, OAuth client IDs) — committed for reproducible builds.
 ios/App/GoogleService-Info.plist
 
 # Vercel
