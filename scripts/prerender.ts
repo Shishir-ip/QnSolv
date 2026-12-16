@@ -74,8 +74,17 @@ function reveal(html: string): string {
   });
 }
 
+/** Vite's preload helper absolutizes the modulepreload links it injects for lazy
+ *  chunks against the prerender server origin (http://localhost:PORT). Strip that
+ *  origin so every asset URL is root-relative and resolves against whatever origin
+ *  serves the page in production — otherwise browsers block them via CSP. */
+function stripLocalOrigin(html: string): string {
+  return html.split(`http://localhost:${PORT}/`).join('/');
+}
+
 /** Rewrites hashed asset URLs in a snapshot to the current build's assets.
- *  Vite chunk base names are stable across builds; only the 8-char hash changes. */
+ *  Vite chunk base names are stable across builds; only the 8-char hash changes.
+ *  Also strips any absolute origin prefix so URLs stay root-relative. */
 async function remapAssets(html: string): Promise<string> {
   const assetsDir = join(DIST, 'assets');
   const files = await readdir(assetsDir).catch(() => [] as string[]);
@@ -84,9 +93,10 @@ async function remapAssets(html: string): Promise<string> {
     const m = /^(.*)-[A-Za-z0-9_-]{8}(\.[a-z0-9]+)$/i.exec(file);
     if (m) byBase.set(`${m[1]}${m[2]}`, file);
   }
-  return html.replace(/\/assets\/([A-Za-z0-9_][A-Za-z0-9_-]*)-[A-Za-z0-9_-]{8}(\.[a-z0-9]+)/gi, (whole, base: string, ext: string) => {
+  return html.replace(/(?:https?:\/\/[^/"'\s]+)?\/assets\/([A-Za-z0-9_][A-Za-z0-9_-]*)-[A-Za-z0-9_-]{8}(\.[a-z0-9]+)/gi, (whole, base: string, ext: string) => {
     const current = byBase.get(`${base}${ext}`);
-    return current ? `/assets/${current}` : whole;
+    if (current) return `/assets/${current}`;
+    return whole.replace(/^https?:\/\/[^/"'\s]+/, '');
   });
 }
 
@@ -121,7 +131,7 @@ async function main() {
       await page.goto(`http://localhost:${PORT}${route.path}`, { waitUntil: 'load', timeout: 60_000 });
       await page.waitForSelector(route.wait, { timeout: 30_000 });
       await page.waitForTimeout(1800); // let entrance animations and the release feed settle
-      const html = reveal(await page.content());
+      const html = stripLocalOrigin(reveal(await page.content()));
       await page.close();
       const stamped = html.replace('<head>', '<head>\n    <!-- prerendered: static snapshot for search engines -->');
       await writeFile(join(DIST, route.out), stamped, 'utf8');
