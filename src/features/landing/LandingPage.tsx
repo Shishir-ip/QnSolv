@@ -327,15 +327,15 @@ export function LandingPage() {
                 <div aria-hidden className="pointer-events-none absolute -left-52 top-8 z-0 hidden w-48 -rotate-3 xl:block">
                   <div className="animate-float rounded-2xl border border-line bg-surface p-4 shadow-card">
                     <div className="flex items-center gap-2.5">
-                      <Avatar name="Neymar jr." size="sm" />
+                      <Avatar name="Neymar jr." src="/landing/neymar.png" size="sm" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">Neymar jr.</p>
                         <p className="text-[11px] text-muted">Physics Midterm</p>
                       </div>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
-                      <Badge tone="success" dot>92%</Badge>
-                      <span className="text-[11px] font-medium text-muted">Rank 2 of 48</span>
+                      <Badge tone="success" dot>91%</Badge>
+                      <span className="text-[11px] font-medium text-muted">Rank 3 of 48</span>
                     </div>
                   </div>
                 </div>
