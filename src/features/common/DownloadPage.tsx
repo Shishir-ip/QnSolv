@@ -8,7 +8,8 @@ import { fetchLatestRelease, useUpdate } from '@/lib/update';
 import { openExternal } from '@/lib/share';
 import { renderRich } from '@/lib/markdown';
 import { qrMatrix } from '@/lib/qr';
-import { useAsync, useDocumentTitle } from '@/lib/hooks';
+import { useAsync } from '@/lib/hooks';
+import { usePageMeta } from '@/lib/seo';
 import { describeError, toast } from '@/stores/toastStore';
 import { AndroidIcon, GithubIcon } from '@/components/brand/BrandIcons';
 import { Logo } from '@/components/brand/Logo';
@@ -65,7 +66,12 @@ function ReleaseNotes({ notes }: { notes: string }) {
 }
 
 export function DownloadPage() {
-  useDocumentTitle('Get the app');
+  usePageMeta({
+    title: 'Download QnSolv for Android — free exam app for teachers & students',
+    description:
+      'Get the QnSolv Android app (APK) or install the web app. Create, share and take timed exams with auto-grading, leaderboards and results — free, synced with qnsolv.vercel.app.',
+    path: '/download',
+  });
   const releaseState = useAsync<LatestReleaseResponse>(() => fetchLatestRelease(), []);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(isStandalone());

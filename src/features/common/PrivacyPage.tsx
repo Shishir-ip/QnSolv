@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { LogoMark } from '@/components/brand/Logo';
-import { useDocumentTitle } from '@/lib/hooks';
+import { usePageMeta } from '@/lib/seo';
 
 const UPDATED = '15 December 2026';
 
@@ -14,7 +14,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function PrivacyPage() {
-  useDocumentTitle('Privacy policy');
+  usePageMeta({
+    title: 'QnSolv privacy policy — what we collect and why',
+    description:
+      'How QnSolv handles your data: account details, exam content and photos, what is stored, who can see it, and the control you have over it. Free online exam platform.',
+    path: '/privacy',
+  });
   return (
     <div className="mx-auto max-w-2xl px-6 py-16">
       <Link to="/" className="inline-flex items-center gap-2 text-foreground">

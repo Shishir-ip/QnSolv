@@ -13,7 +13,7 @@
     "dev:api": "tsx watch scripts/dev-api.ts",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-qnsolv",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.api.json",
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.json && vite build && tsx scripts/prerender.ts",
     "preview": "vite preview --host",
     "assets:generate": "tsx scripts/generate-assets.ts",
     "android:sync": "npm run build && cap sync android",

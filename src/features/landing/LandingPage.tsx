@@ -6,6 +6,7 @@ import {
   Bell,
   CalendarClock,
   Check,
+  ChevronDown,
   ChevronRight,
   EyeOff,
   GraduationCap,
@@ -27,7 +28,7 @@ import { useTheme } from '@/stores/themeStore';
 import { useAuth } from '@/stores/authStore';
 import { APP_VERSION, GITHUB_URL, isNative } from '@/platform';
 import { apiGet } from '@/api/client';
-import { useDocumentTitle } from '@/lib/hooks';
+import { usePageMeta } from '@/lib/seo';
 import { homeFor } from '@/features/shell/nav';
 import { cn } from '@/lib/cn';
 
@@ -70,6 +71,72 @@ const SHOWCASE = [
     caption: 'Objective questions mark themselves. Written work gets Correct / Half / Wrong with the model answer beside it.',
   },
 ] as const;
+
+const FAQ = [
+  {
+    q: 'What is QnSolv?',
+    a: 'QnSolv is a free online exam platform for teachers and students. Teachers build timed exams with 13 question types and share them by link or assign them to students. Students answer on the web or the Android app and get marks, leaderboards and results.',
+  },
+  {
+    q: 'Is QnSolv free?',
+    a: 'Yes. Creating exams, taking them, grading, leaderboards and analytics are free for teachers and students, on the website and in the Android app.',
+  },
+  {
+    q: 'What question types does QnSolv support?',
+    a: 'Multiple choice, multiple answers, true/false, short answer, broad written answers, photo answers, fill in the blanks, numeric, matching, ordering, grid, mark on image, and passages with sub-questions.',
+  },
+  {
+    q: 'How do students join an exam?',
+    a: 'The teacher shares one link (optionally password-protected) or assigns the exam to students by name or username. Students sign in, open the exam and start; the timer runs per attempt.',
+  },
+  {
+    q: 'How are exams graded?',
+    a: 'Objective questions are marked automatically on submit. Written and photo answers are reviewed by the teacher with Correct, Half or Wrong marks beside the model answer.',
+  },
+  {
+    q: 'Does QnSolv work on phones and tablets?',
+    a: 'Yes. The website adapts to any screen and a native Android app is available. One account keeps exams, attempts and results in sync across devices.',
+  },
+] as const;
+
+function Faq() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <div className="mx-auto mt-10 max-w-3xl divide-y divide-line rounded-2xl border border-line bg-surface shadow-card">
+      {FAQ.map(({ q, a }, i) => {
+        const isOpen = open === i;
+        return (
+          <div key={q}>
+            <h3>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? null : i)}
+                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-surface-2/60 sm:px-6"
+              >
+                {q}
+                <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted transition-transform duration-300', isOpen && 'rotate-180')} />
+              </button>
+            </h3>
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.28, ease: EASE }}
+                  className="overflow-hidden"
+                >
+                  <p className="px-5 pb-5 text-sm leading-6 text-muted sm:px-6">{a}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /* ── Live demo exam (hero) ─────────────────────────────────────────── */
 
@@ -221,7 +288,12 @@ function DemoExam() {
 /* ── Page ──────────────────────────────────────────────────────────── */
 
 export function LandingPage() {
-  useDocumentTitle();
+  usePageMeta({
+    title: 'QnSolv — Free Online Exam Platform & MCQ Test Maker',
+    description:
+      'QnSolv is a free online exam platform: teachers build timed MCQ, written and photo-answer exams, students solve them with auto-grading, live leaderboards and results. Web + Android app.',
+    path: '/',
+  });
   const status = useAuth((s) => s.status);
   const record = useAuth((s) => s.record);
   const isDark = useTheme((s) => s.isDark);
@@ -246,6 +318,7 @@ export function LandingPage() {
             <nav className="hidden items-center gap-7 text-sm font-medium text-muted md:flex">
               <a href="#features" className="transition-colors hover:text-foreground">Features</a>
               <a href="#how" className="transition-colors hover:text-foreground">How it works</a>
+              <a href="#faq" className="transition-colors hover:text-foreground">FAQ</a>
               <Link to="/download" className="transition-colors hover:text-foreground">Get the app</Link>
             </nav>
             <div className="flex items-center gap-2">
@@ -278,6 +351,7 @@ export function LandingPage() {
                 transition={{ duration: 0.6, ease: EASE, delay: 0.1 }}
                 className="mt-6 max-w-3xl text-[40px] leading-[1.05] font-semibold tracking-[-0.04em] text-foreground sm:text-6xl lg:text-7xl"
               >
+                <span className="sr-only">QnSolv — free online exam platform for teachers and students. </span>
                 Questions,{' '}
                 <span className="relative inline-block">
                   solved.
@@ -301,7 +375,7 @@ export function LandingPage() {
                 </span>
               </motion.h1>
               <motion.p initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.22 }} className="mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg">
-                Teachers share exams. Students answer them. Timers, marks, leaderboards and results — handled quietly, on the web and on Android.
+                QnSolv is a free online exam platform. Teachers build and share timed exams — MCQs, written and photo answers. Students solve them with auto-grading, live leaderboards and results, on the web and on Android.
               </motion.p>
               <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.32 }} className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <Button size="lg" onClick={() => go('/signup')}>
@@ -615,8 +689,19 @@ export function LandingPage() {
             </div>
           </section>
 
+          {/* ───── FAQ ───── */}
+          <section id="faq" className="border-t border-line bg-surface-2/40">
+            <div className="mx-auto max-w-6xl px-5 py-20 lg:px-8">
+              <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-80px' }} transition={{ duration: 0.6, ease: EASE }} className="text-center">
+                <h2 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">Questions about QnSolv</h2>
+                <p className="mx-auto mt-3 max-w-lg text-[15px] leading-7 text-muted">Everything teachers and students ask before their first exam.</p>
+              </motion.div>
+              <Faq />
+            </div>
+          </section>
+
           {/* ───── Closing ───── */}
-          <section className="mx-auto max-w-6xl px-5 pb-20 lg:px-8">
+          <section className="mx-auto max-w-6xl px-5 pt-20 pb-20 lg:px-8">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -649,6 +734,7 @@ export function LandingPage() {
             <Logo size="sm" />
             <p>© {new Date().getFullYear()} QnSolv · v{APP_VERSION}</p>
             <div className="flex items-center gap-5">
+              <Link to="/download" className="font-medium transition-colors hover:text-foreground">Get the app</Link>
               <Link to="/privacy" className="font-medium transition-colors hover:text-foreground">Privacy</Link>
               <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-medium transition-colors hover:text-foreground">
                 <GithubIcon className="size-4" /> GitHub

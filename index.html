@@ -6,18 +6,118 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
-    <meta name="description" content="QnSolv — teachers share exams, students solve them. MCQs, written answers, timers, leaderboards and results, on the web and on Android." />
-    <meta name="robots" content="index, follow" />
-    <meta property="og:title" content="QnSolv — Questions, solved." />
-    <meta property="og:description" content="Teachers share exams, students solve them. On the web and on Android." />
+    <meta name="description" content="QnSolv is a free online exam platform: teachers build timed MCQ, written and photo-answer exams, students solve them with auto-grading, live leaderboards and results. Web + Android app." />
+    <meta name="keywords" content="QnSolv, qnsolv, online exam platform, online exam maker, free exam software, MCQ test creator, online test maker, timed exams, quiz with leaderboard, exam app for teachers, student exam app, Android exam app, auto grading, written answer grading" />
+    <meta name="author" content="Shishir" />
+    <meta name="application-name" content="QnSolv" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://qnsolv.vercel.app/" />
+    <meta property="og:site_name" content="QnSolv" />
+    <meta property="og:title" content="QnSolv — Free Online Exam Platform & MCQ Test Maker" />
+    <meta property="og:description" content="Teachers build timed exams with 13 question types; students solve them with auto-grading, live leaderboards and results. Free on the web and on Android." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/icons/icon-512.png" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:url" content="https://qnsolv.vercel.app/" />
+    <meta property="og:image" content="https://qnsolv.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="QnSolv — questions, solved. Free online exam platform for teachers and students." />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="QnSolv — Free Online Exam Platform & MCQ Test Maker" />
+    <meta name="twitter:description" content="Teachers build timed exams with 13 question types; students solve them with auto-grading, live leaderboards and results. Free on the web and on Android." />
+    <meta name="twitter:image" content="https://qnsolv.vercel.app/og-image.png" />
     <link rel="icon" type="image/svg+xml" href="/icons/logo.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>QnSolv — Questions, solved.</title>
+    <title>QnSolv — Free Online Exam Platform & MCQ Test Maker</title>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://qnsolv.vercel.app/#org",
+          "name": "QnSolv",
+          "url": "https://qnsolv.vercel.app/",
+          "logo": "https://qnsolv.vercel.app/icons/icon-512.png",
+          "description": "QnSolv is a free online exam platform where teachers create and share timed exams and students solve them with auto-grading, leaderboards and results.",
+          "sameAs": [
+            "https://github.com/Shishir-ip/QnSolv",
+            "https://www.instagram.com/shiishiirr_",
+            "https://www.facebook.com/imshishr"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://qnsolv.vercel.app/#website",
+          "url": "https://qnsolv.vercel.app/",
+          "name": "QnSolv",
+          "alternateName": ["QnSolv exam platform", "QnSolv — Questions, solved."],
+          "description": "Free online exam platform for teachers and students: timed MCQ, written and photo-answer exams with auto-grading, live leaderboards and analytics.",
+          "inLanguage": "en",
+          "publisher": { "@id": "https://qnsolv.vercel.app/#org" }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "name": "QnSolv",
+          "url": "https://qnsolv.vercel.app/",
+          "applicationCategory": "EducationalApplication",
+          "operatingSystem": "Web, Android",
+          "description": "Create, share and grade timed exams with 13 question types, photo answers, per-attempt timers, leaderboards and per-student analytics. Free for teachers and students.",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "downloadUrl": "https://qnsolv.vercel.app/download",
+          "screenshot": "https://qnsolv.vercel.app/og-image.png",
+          "featureList": [
+            "13 question types including MCQ, written and photo answers",
+            "Per-attempt timers, deadlines and availability windows",
+            "Automatic grading of objective questions",
+            "Manual review of written work with Correct / Half / Wrong marks",
+            "Live leaderboards and per-student analytics",
+            "Share by link or assign to students by name",
+            "Web app and native Android app with one synced account"
+          ],
+          "author": { "@id": "https://qnsolv.vercel.app/#org" }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://qnsolv.vercel.app/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is QnSolv?",
+              "acceptedAnswer": { "@type": "Answer", "text": "QnSolv is a free online exam platform for teachers and students. Teachers build timed exams with 13 question types and share them by link or assign them to students. Students answer on the web or the Android app and get marks, leaderboards and results." }
+            },
+            {
+              "@type": "Question",
+              "name": "Is QnSolv free?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Yes. Creating exams, taking them, grading, leaderboards and analytics are free for teachers and students, on the website and in the Android app." }
+            },
+            {
+              "@type": "Question",
+              "name": "What question types does QnSolv support?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Multiple choice, multiple answers, true/false, short answer, broad written answers, photo answers, fill in the blanks, numeric, matching, ordering, grid, mark on image, and passages with sub-questions." }
+            },
+            {
+              "@type": "Question",
+              "name": "How do students join an exam?",
+              "acceptedAnswer": { "@type": "Answer", "text": "The teacher shares one link (optionally password-protected) or assigns the exam to students by name or username. Students sign in, open the exam and start; the timer runs per attempt." }
+            },
+            {
+              "@type": "Question",
+              "name": "How are exams graded?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Objective questions are marked automatically on submit. Written and photo answers are reviewed by the teacher with Correct, Half or Wrong marks beside the model answer." }
+            },
+            {
+              "@type": "Question",
+              "name": "Does QnSolv work on phones and tablets?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Yes. The website adapts to any screen and a native Android app is available. One account keeps exams, attempts and results in sync across devices." }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
     <style>
       /* Critical boot screen: painted before any stylesheet or script has loaded. */
       html, body { margin: 0; height: 100%; background: #fff; }
@@ -45,7 +145,12 @@
         </svg>
       </div>
     </div>
-    <noscript>QnSolv needs JavaScript to run. Please enable it in your browser.</noscript>
+    <noscript>
+      <h1>QnSolv — free online exam platform for teachers and students</h1>
+      <p>QnSolv lets teachers create and share timed exams — multiple choice, written answers, photo answers and 10 more question types — and lets students solve them with automatic grading, live leaderboards and clear results. Free on the web and as an Android app.</p>
+      <p><a href="https://qnsolv.vercel.app/download">Download the Android app</a> · <a href="https://qnsolv.vercel.app/privacy">Privacy policy</a> · <a href="https://github.com/Shishir-ip/QnSolv">Project on GitHub</a></p>
+      <p>The interactive app needs JavaScript. Please enable it in your browser.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
