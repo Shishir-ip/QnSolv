@@ -1,5 +1,5 @@
 import { test, expect, watchConsole } from './fixtures';
-import { signUp, signIn } from './helpers';
+import { signUp, signIn, BASE_URL } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -60,7 +60,7 @@ test('teacher signs up, builds a 2-MCQ exam, publishes and shares it', async ({ 
 });
 
 test('student joins via the shared link, answers one right and one wrong, submits', async ({ browser }) => {
-  const context = await browser.newContext({ baseURL: 'http://localhost:5173' });
+  const context = await browser.newContext({ baseURL: BASE_URL });
   const page = await context.newPage();
   const errors = watchConsole(page);
   try {

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { signUp, signIn } from './helpers';
+import { signUp, signIn, BASE_URL } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -11,7 +11,7 @@ const run = {
 };
 
 test('student account exists for assignment', async ({ browser }) => {
-  const context = await browser.newContext({ baseURL: 'http://localhost:5173' });
+  const context = await browser.newContext({ baseURL: BASE_URL });
   const page = await context.newPage();
   try {
     const student = await signUp(page, 'student', 'Willa Wizard');

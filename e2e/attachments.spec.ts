@@ -1,5 +1,5 @@
 import { test, expect, watchConsole } from './fixtures';
-import { signUp, signIn } from './helpers';
+import { signUp, signIn, BASE_URL } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -43,7 +43,7 @@ test('teacher builds a short + numeric exam with photo attachments enabled', asy
 });
 
 test('student sees attach controls on typed answers and submits', async ({ browser }) => {
-  const context = await browser.newContext({ baseURL: 'http://localhost:5173' });
+  const context = await browser.newContext({ baseURL: BASE_URL });
   const page = await context.newPage();
   const errors = watchConsole(page);
   try {

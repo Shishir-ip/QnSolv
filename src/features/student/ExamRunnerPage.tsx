@@ -9,10 +9,12 @@ import {
   Clock,
   CloudOff,
   LayoutGrid,
+  List,
   Loader2,
   Lock,
   RefreshCw,
   Send,
+  Square,
   WifiOff,
 } from 'lucide-react';
 import type { Answer, Question } from '@shared/types';
@@ -72,6 +74,13 @@ export function ExamRunnerPage() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [timeUp, setTimeUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [view, setView] = useState<'single' | 'list'>(() => {
+    try {
+      return localStorage.getItem('qnsolv.runnerView') === 'list' ? 'list' : 'single';
+    } catch {
+      return 'single';
+    }
+  });
 
   const saverRef = useRef<AttemptSaver | null>(null);
   const autoFinishingRef = useRef(false);
@@ -233,10 +242,61 @@ export function ExamRunnerPage() {
       setIndex(bounded);
       setPaletteOpen(false);
       hapticSelection();
-      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+      if (view === 'list') {
+        const target = screens[bounded];
+        if (target) document.getElementById(`screen-${target.key}`)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
     },
-    [reduceMotion, screens.length],
+    [reduceMotion, screens, view],
   );
+
+  const changeView = useCallback(
+    (next: 'single' | 'list') => {
+      if (next === view) return;
+      setView(next);
+      try {
+        localStorage.setItem('qnsolv.runnerView', next);
+      } catch {
+        /* private mode */
+      }
+      hapticSelection();
+      requestAnimationFrame(() => {
+        if (next === 'list') {
+          const target = screens[clampedIndex];
+          if (target) document.getElementById(`screen-${target.key}`)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      });
+    },
+    [clampedIndex, screens, view],
+  );
+
+  // In list view, keep the palette / header position in sync with what is on screen.
+  useEffect(() => {
+    if (view !== 'list') return;
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        let active = 0;
+        for (let i = 0; i < screens.length; i++) {
+          const el = document.getElementById(`screen-${screens[i]!.key}`);
+          if (el && el.getBoundingClientRect().top <= 140) active = i;
+        }
+        setIndex((prev) => (prev === active ? prev : active));
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [view, screens]);
 
   const toggleFlag = useCallback(
     (questionId: string) => {
@@ -249,7 +309,7 @@ export function ExamRunnerPage() {
   );
 
   useEffect(() => {
-    if (!isOpen || paletteOpen) return;
+    if (!isOpen || paletteOpen || view === 'list') return;
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement | null)?.isContentEditable) return;
@@ -269,7 +329,7 @@ export function ExamRunnerPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [clampedIndex, currentScreen, goTo, isOpen, paletteOpen, screens.length, toggleFlag]);
+  }, [clampedIndex, currentScreen, goTo, isOpen, paletteOpen, screens.length, toggleFlag, view]);
 
   if (subLive.failed || examError) {
     return (
@@ -331,8 +391,8 @@ export function ExamRunnerPage() {
               className={cn(
                 'relative flex h-10 items-center justify-center rounded-lg border text-xs font-semibold transition-colors',
                 state === 'current' && 'border-ink bg-ink text-ink-foreground',
-                state === 'answered' && 'border-foreground/40 bg-surface-2 text-foreground',
-                state === 'partly' && 'border-warning/50 bg-warning-soft text-warning',
+                state === 'answered' && 'border-success bg-success text-ink-foreground',
+                state === 'partly' && 'border-warning bg-warning text-ink-foreground',
                 state === 'unanswered' && 'border-line bg-surface text-muted hover:border-line-strong hover:text-foreground',
               )}
             >
@@ -344,7 +404,8 @@ export function ExamRunnerPage() {
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-2 text-[11px] text-muted">
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ink" /> Current</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-foreground/40 bg-surface-2" /> Answered</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-success" /> Answered</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-warning" /> Partly</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-line bg-surface" /> Unanswered</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-warning" /> Flagged</span>
       </div>
@@ -358,6 +419,64 @@ export function ExamRunnerPage() {
     if (!isOpen) return;
     saver?.setAnswer(question, next);
   };
+
+  /** Renders one screen (a passage + its sub-questions, or a single question). Shared by both views. */
+  const renderScreen = (screen: RunnerScreen) => (
+    <>
+      {screen.passage && (
+        <Card className="p-5 sm:p-6">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <Badge>Passage · Question {screen.number}</Badge>
+            <span className="text-xs text-muted">{pluralize(screen.questions.length, 'sub-question')}</span>
+          </div>
+          <PassagePanel text={screen.passage.passage} images={screen.passage.passageImages} />
+        </Card>
+      )}
+
+      {screen.questions.map((q, qi) => {
+        const qFlagged = flagged.includes(q.id);
+        const answered = isAnswered(q, answers[q.id]);
+        const numberLabel = screen.passage ? `${screen.number}.${qi + 1}` : String(screen.number);
+        return (
+          <Card key={q.id} className="p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex h-7 items-center rounded-md bg-ink px-2.5 text-xs font-semibold text-ink-foreground">
+                  Q{numberLabel}
+                </span>
+                {examData.showQuestionMarks && <MarksTag marks={q.marks} show negative={q.negativeMarks ?? settings?.negativeMarks} />}
+                {q.required && <Badge tone="neutral">Required</Badge>}
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold',
+                    answered ? 'bg-success text-ink-foreground' : 'bg-surface-2 text-muted',
+                  )}
+                >
+                  {answered ? <CheckCircle2 className="size-3.5" aria-hidden /> : <span className="size-1.5 rounded-full bg-current" aria-hidden />}
+                  {answered ? 'Answered' : 'Unanswered'}
+                </span>
+                <FlagButton active={qFlagged} disabled={!isOpen} onClick={() => toggleFlag(q.id)} />
+              </div>
+            </div>
+
+            {q.statement.trim() && <RichText text={q.statement} className="mt-4 text-[15px] leading-7 text-foreground" />}
+            {q.images.length > 0 && <QuestionImages images={q.images} className="mt-4" />}
+
+            <div className="mt-5">
+              <AnswerInput
+                question={q}
+                value={answers[q.id]}
+                onChange={(next) => setAnswerFor(q, next)}
+                disabled={!isOpen || submitting}
+              />
+            </div>
+          </Card>
+        );
+      })}
+    </>
+  );
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -417,87 +536,88 @@ export function ExamRunnerPage() {
 
       <div className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <main className="min-w-0 pb-24 lg:pb-8">
-          <AnimatePresence mode="wait" initial={false}>
-            {currentScreen && (
-              <motion.div
-                key={currentScreen.key}
-                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
-                transition={{ duration: 0.18 }}
-                className="space-y-5"
-              >
-                {currentScreen.passage && (
-                  <Card className="p-5 sm:p-6">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <Badge>Passage · Question {currentScreen.number}</Badge>
-                      <span className="text-xs text-muted">{pluralize(currentScreen.questions.length, 'sub-question')}</span>
-                    </div>
-                    <PassagePanel text={currentScreen.passage.passage} images={currentScreen.passage.passageImages} />
-                  </Card>
+          <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-line bg-background/95 px-4 py-2 backdrop-blur">
+            <div role="group" aria-label="Question layout" className="inline-flex rounded-lg border border-line bg-surface p-0.5">
+              <button
+                type="button"
+                aria-pressed={view === 'single'}
+                onClick={() => changeView('single')}
+                className={cn(
+                  'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors',
+                  view === 'single' ? 'bg-ink text-ink-foreground' : 'text-muted hover:text-foreground',
                 )}
-
-                {currentScreen.questions.map((q, qi) => {
-                  const qFlagged = flagged.includes(q.id);
-                  const answered = isAnswered(q, answers[q.id]);
-                  const numberLabel = currentScreen.passage ? `${currentScreen.number}.${qi + 1}` : String(currentScreen.number);
-                  return (
-                    <Card key={q.id} className="p-5 sm:p-6">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex h-7 items-center rounded-md bg-ink px-2.5 text-xs font-semibold text-ink-foreground">
-                            Q{numberLabel}
-                          </span>
-                          {examData.showQuestionMarks && <MarksTag marks={q.marks} show negative={q.negativeMarks ?? settings?.negativeMarks} />}
-                          {q.required && <Badge tone="neutral">Required</Badge>}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1 text-xs text-muted">
-                            {answered ? <CheckCircle2 className="size-3.5 text-success" aria-hidden /> : <span className="size-2 rounded-full bg-line-strong" aria-hidden />}
-                            {answered ? 'Answered' : 'Unanswered'}
-                          </span>
-                          <FlagButton active={qFlagged} disabled={!isOpen} onClick={() => toggleFlag(q.id)} />
-                        </div>
-                      </div>
-
-                      {q.statement.trim() && <RichText text={q.statement} className="mt-4 text-[15px] leading-7 text-foreground" />}
-                      {q.images.length > 0 && <QuestionImages images={q.images} className="mt-4" />}
-
-                      <div className="mt-5">
-                        <AnswerInput
-                          question={q}
-                          value={answers[q.id]}
-                          onChange={(next) => setAnswerFor(q, next)}
-                          disabled={!isOpen || submitting}
-                        />
-                      </div>
-                    </Card>
-                  );
-                })}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <Button variant="secondary" size="lg" disabled={clampedIndex === 0} onClick={() => goTo(clampedIndex - 1)}>
-              <ChevronLeft aria-hidden /> Previous
-            </Button>
-
-            <div className="flex items-center gap-2">
-              <span className="hidden items-center gap-1 text-xs text-muted sm:inline-flex">
-                <Kbd>←</Kbd> <Kbd>→</Kbd> navigate · <Kbd>F</Kbd> flag
-              </span>
-              {clampedIndex < screens.length - 1 ? (
-                <Button variant="primary" size="lg" onClick={() => goTo(clampedIndex + 1)}>
-                  Next <ChevronRight aria-hidden />
-                </Button>
-              ) : (
-                <Button variant="primary" size="lg" loading={submitting} disabled={!isOpen} onClick={() => void requestSubmit()}>
-                  <Send aria-hidden /> Submit exam
-                </Button>
-              )}
+              >
+                <Square className="size-3.5" aria-hidden /> One by one
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'list'}
+                onClick={() => changeView('list')}
+                className={cn(
+                  'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors',
+                  view === 'list' ? 'bg-ink text-ink-foreground' : 'text-muted hover:text-foreground',
+                )}
+              >
+                <List className="size-3.5" aria-hidden /> List
+              </button>
             </div>
+            <span className="hidden text-xs text-muted sm:inline">{answeredQ}/{totalQ} answered</span>
           </div>
+
+          {view === 'single' ? (
+            <AnimatePresence mode="wait" initial={false}>
+              {currentScreen && (
+                <motion.div
+                  key={currentScreen.key}
+                  initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18 }}
+                  className="space-y-5"
+                >
+                  {renderScreen(currentScreen)}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          ) : (
+            <div className="space-y-6">
+              {screens.map((screen) => (
+                <div key={screen.key} id={`screen-${screen.key}`} className="scroll-mt-24 space-y-5">
+                  {renderScreen(screen)}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {view === 'single' ? (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <Button variant="secondary" size="lg" disabled={clampedIndex === 0} onClick={() => goTo(clampedIndex - 1)}>
+                <ChevronLeft aria-hidden /> Previous
+              </Button>
+
+              <div className="flex items-center gap-2">
+                <span className="hidden items-center gap-1 text-xs text-muted sm:inline-flex">
+                  <Kbd>←</Kbd> <Kbd>→</Kbd> navigate · <Kbd>F</Kbd> flag
+                </span>
+                {clampedIndex < screens.length - 1 ? (
+                  <Button variant="primary" size="lg" onClick={() => goTo(clampedIndex + 1)}>
+                    Next <ChevronRight aria-hidden />
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="lg" loading={submitting} disabled={!isOpen} onClick={() => void requestSubmit()}>
+                    <Send aria-hidden /> Submit exam
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-muted">{answeredQ} of {totalQ} answered · scroll to review every question</span>
+              <Button variant="primary" size="lg" loading={submitting} disabled={!isOpen} onClick={() => void requestSubmit()}>
+                <Send aria-hidden /> Submit exam
+              </Button>
+            </div>
+          )}
         </main>
 
         <aside className="sticky top-21 hidden space-y-4 lg:block">

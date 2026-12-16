@@ -2,6 +2,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const PASSWORD = 'Passw0rd!e2e';
 
+/** Local web origin; overridable when the default port is unavailable on the host. */
+export const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
+
 /** Cold dev servers can reload the page mid-fill (Vite dep optimization), wiping
  *  typed values. Fill, verify the value stuck, retry if the page remounted. */
 async function fillStable(locator: Locator, value: string): Promise<void> {
