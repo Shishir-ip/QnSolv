@@ -327,9 +327,9 @@ export function LandingPage() {
                 <div aria-hidden className="pointer-events-none absolute -left-52 top-8 z-0 hidden w-48 -rotate-3 xl:block">
                   <div className="animate-float rounded-2xl border border-line bg-surface p-4 shadow-card">
                     <div className="flex items-center gap-2.5">
-                      <Avatar name="Mim A." size="sm" />
+                      <Avatar name="Neymar jr." size="sm" />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">Mim A.</p>
+                        <p className="truncate text-sm font-medium text-foreground">Neymar jr.</p>
                         <p className="text-[11px] text-muted">Physics Midterm</p>
                       </div>
                     </div>
@@ -344,9 +344,9 @@ export function LandingPage() {
                     <p className="text-[11px] font-medium text-muted uppercase">Live leaderboard</p>
                     <ul className="mt-2.5 space-y-2">
                       {[
-                        ['Nusrat J.', '98%', true],
-                        ['Tanvir A.', '95%', false],
-                        ['Mim A.', '91%', false],
+                        ['Cristiano R.', '98%', true],
+                        ['Lionel M.', '95%', false],
+                        ['Neymar jr.', '91%', false],
                       ].map(([name, score, top]) => (
                         <li key={name as string} className="flex items-center gap-2 text-xs">
                           <span className={cn('flex-1 truncate', top ? 'font-semibold text-foreground' : 'text-muted')}>{name}</span>

@@ -116,7 +116,7 @@ export function OnboardingPage() {
                     setName(e.target.value);
                     setNameError(null);
                   }}
-                  placeholder="e.g. Nusrat Jahan"
+                  placeholder="Enter your full name"
                   autoComplete="name"
                   autoCapitalize="words"
                   maxLength={60}
