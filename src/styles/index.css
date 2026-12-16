@@ -117,6 +117,9 @@
   --animate-pop: pop 0.38s cubic-bezier(0.22, 1.4, 0.36, 1) both;
   --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
   --animate-spin-slow: spin 1.2s linear infinite;
+  --animate-marquee: marquee 38s linear infinite;
+  --animate-float: float-y 6s ease-in-out infinite;
+  --animate-float-late: float-y 7s ease-in-out 1.4s infinite;
 }
 
 @keyframes fade-in {
@@ -153,6 +156,13 @@
 @keyframes pulse-ring {
   0% { box-shadow: 0 0 0 0 rgb(185 28 28 / 0.45); }
   100% { box-shadow: 0 0 0 10px rgb(185 28 28 / 0); }
+}
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
 
 /* ───────────── Base ───────────── */
@@ -300,6 +310,17 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.65;
+}
+
+/* Subtle dot grid used behind hero / CTA panels. */
+@utility bg-dot-grid {
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Fade the left/right edges of a marquee strip. */
+@utility mask-fade-x {
+  mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
 }
 
 /* Screen-reader only */
