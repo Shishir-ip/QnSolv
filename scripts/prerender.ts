@@ -74,6 +74,23 @@ function reveal(html: string): string {
   });
 }
 
+/** Structured data must describe content visible on the page. The full graph
+ *  (FAQ, app features) belongs to the home page only; other public pages keep
+ *  just the brand + site-name nodes so their markup stays truthful. */
+function scopeStructuredData(html: string, path: string): string {
+  if (path === '/') return html;
+  return html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (whole, body: string) => {
+    try {
+      const data = JSON.parse(body) as { '@graph'?: Array<Record<string, unknown>> };
+      if (!Array.isArray(data['@graph'])) return whole;
+      data['@graph'] = data['@graph'].filter((n) => n['@type'] === 'Organization' || n['@type'] === 'WebSite');
+      return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+    } catch {
+      return whole;
+    }
+  });
+}
+
 /** Vite's preload helper absolutizes the modulepreload links it injects for lazy
  *  chunks against the prerender server origin (http://localhost:PORT). Strip that
  *  origin so every asset URL is root-relative and resolves against whatever origin
@@ -133,7 +150,7 @@ async function main() {
       await page.waitForTimeout(1800); // let entrance animations and the release feed settle
       const html = stripLocalOrigin(reveal(await page.content()));
       await page.close();
-      const stamped = html.replace('<head>', '<head>\n    <!-- prerendered: static snapshot for search engines -->');
+      const stamped = scopeStructuredData(html, route.path).replace('<head>', '<head>\n    <!-- prerendered: static snapshot for search engines -->');
       await writeFile(join(DIST, route.out), stamped, 'utf8');
       await mkdir(SNAPSHOTS, { recursive: true });
       await writeFile(join(SNAPSHOTS, route.out), stamped, 'utf8');

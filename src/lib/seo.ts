@@ -19,10 +19,33 @@ function setMeta(attr: 'name' | 'property', key: string, content: string) {
   el.setAttribute('content', content);
 }
 
+let fullGraphJson: string | null = null;
+
+/** Structured data must describe content visible on the page: the FAQ/app graph
+ *  belongs to the home page only. Other routes keep just brand + site name. */
+function syncStructuredData(path: string) {
+  const el = document.head.querySelector<HTMLScriptElement>('script[type="application/ld+json"]');
+  if (!el) return;
+  if (fullGraphJson === null) fullGraphJson = el.textContent ?? '';
+  if (path === '/') {
+    el.textContent = fullGraphJson;
+    return;
+  }
+  try {
+    const data = JSON.parse(fullGraphJson) as { '@graph'?: Array<Record<string, unknown>> };
+    if (!Array.isArray(data['@graph'])) return;
+    data['@graph'] = data['@graph'].filter((n) => n['@type'] === 'Organization' || n['@type'] === 'WebSite');
+    el.textContent = JSON.stringify(data);
+  } catch {
+    // leave existing markup untouched if it cannot be parsed
+  }
+}
+
 /** Keeps title, description, canonical and Open Graph tags in sync with the route. */
 export function usePageMeta({ title, description, path = '/' }: PageMeta) {
   useEffect(() => {
     const url = `${SITE_URL}${path === '/' ? '/' : path}`;
+    syncStructuredData(path);
     document.title = title;
     setMeta('name', 'description', description);
     setMeta('property', 'og:title', title);
