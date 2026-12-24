@@ -76,12 +76,22 @@ export interface QuestionOption {
   image: string | null;
 }
 
+/** An audio or video clip attached to a question (hosted on the configured file store). */
+export interface QuestionMedia {
+  kind: 'audio' | 'video';
+  url: string;
+  /** Original file name, shown as a caption. */
+  name: string;
+}
+
 export interface QuestionCore {
   id: string;
   type: QuestionType;
   /** Plain text. Newlines are kept; **bold**, *italic* and `code` are rendered. */
   statement: string;
   images: string[];
+  /** Optional audio/video clips. Absent on questions created before media support. */
+  media?: QuestionMedia[];
   marks: number;
   /** Marks subtracted for a wrong objective answer. null inherits the exam default, 0 disables it. */
   negativeMarks: number | null;
@@ -257,6 +267,8 @@ export type AnswerMap = Record<string, Answer>;
 /* ───────────────────────────── Exams ───────────────────────────── */
 
 export type ExamStatus = 'draft' | 'published' | 'archived';
+/** exam = graded test; survey = ungraded collection of responses (polls, feedback). */
+export type ExamKind = 'exam' | 'survey';
 /**
  * afterFinish    – as soon as the student submits
  * afterDeadline  – once the exam's deadline has passed
@@ -265,6 +277,30 @@ export type ExamStatus = 'draft' | 'published' | 'archived';
  */
 export type ShowAnswersMode = 'afterFinish' | 'afterDeadline' | 'afterReview' | 'never';
 export type LeaderboardMode = 'off' | 'immediate' | 'afterDeadline';
+
+/** Optional details a guest (no account) is asked for before joining a public exam. */
+export interface GuestFields {
+  class: boolean;
+  studentId: boolean;
+  extra: boolean;
+}
+
+/** What a guest typed on the join form. Empty strings mean "not provided". */
+export interface GuestInfo {
+  class: string;
+  studentId: string;
+  extra: string;
+}
+
+/** Proctoring controls the teacher can switch on per exam. */
+export interface AntiCheatSettings {
+  /** Force fullscreen while answering; leaving it is recorded as a focus loss. */
+  fullscreen: boolean;
+  /** Block copy / cut / paste / right-click inside the runner. */
+  blockCopyPaste: boolean;
+  /** Block screen capture on Android (FLAG_SECURE). Best-effort deterrents on the web. */
+  blockCapture: boolean;
+}
 
 export interface ExamSettings {
   /** Time limit in seconds, or null for an untimed exam. The clock starts when the student starts. */
@@ -296,6 +332,12 @@ export interface ExamSettings {
   randomSubset: number | null;
   /** Require students to tick an honest-work acknowledgement before starting. */
   integrityPledge: boolean;
+  /** Allow anyone with the link to take the exam without an account (guest mode). */
+  publicAccess?: boolean;
+  /** Which optional details guests are asked for. Name is always required. */
+  guestFields?: GuestFields;
+  /** Proctoring controls. Absent = all off (exams created before this feature). */
+  antiCheat?: AntiCheatSettings;
 }
 
 /** `exams/{examId}` — carries no answers. */
@@ -306,6 +348,8 @@ export interface Exam {
   subject: string;
   description: string;
   status: ExamStatus;
+  /** Absent on exams created before surveys existed; treated as 'exam'. */
+  kind?: ExamKind;
   createdAt: number;
   updatedAt: number;
   publishedAt: number | null;
@@ -340,7 +384,9 @@ export interface ExamAccess {
   publicId: string;
   photoURL: string | null;
   email: string | null;
-  via: 'assign' | 'link';
+  via: 'assign' | 'link' | 'guest';
+  /** Details typed by a guest on the join form (only when via === 'guest'). */
+  guest?: GuestInfo;
   at: number;
 }
 
@@ -364,8 +410,10 @@ export interface InboxEntry {
   attempts: number;
   leaderboard: LeaderboardMode;
   assignedAt: number;
-  via: 'assign' | 'link';
+  via: 'assign' | 'link' | 'guest';
   updatedAt: number;
+  kind?: ExamKind;
+  publicAccess?: boolean;
 }
 
 /**
@@ -447,6 +495,8 @@ export interface Submission {
   flagged: string[];
   /** True when the student accepted the honest-work acknowledgement. */
   pledged: boolean;
+  /** Details typed by a guest (no account) on the join form; null for signed-in students. */
+  guest?: GuestInfo | null;
   client: { platform: string; appVersion: string };
 }
 

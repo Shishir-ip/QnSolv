@@ -14,6 +14,12 @@ export const LIMITS = {
   maxOptions: 8,
   minOptions: 2,
   maxImagesPerQuestion: 4,
+  /** audio/video clips attached to one question */
+  maxMediaPerQuestion: 2,
+  /** hard cap for a single audio/video upload to the file store */
+  maxMediaUploadBytes: 1024 * 1024 * 1024,
+  maxGuestNameLength: 60,
+  maxGuestFieldLength: 120,
   maxMatchPairs: 12,
   maxMatrixRows: 10,
   maxMatrixColumns: 6,
@@ -43,6 +49,11 @@ export const LIMITS = {
 export const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']);
 export const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
 
+export const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus', 'webm']);
+export const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v']);
+export const AUDIO_TYPES = new Set(['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/mp4', 'audio/aac', 'audio/flac', 'audio/opus', 'audio/webm']);
+export const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime', 'video/x-matroska', 'video/x-msvideo', 'video/mp4v-es']);
+
 export const DEFAULT_EXAM_SETTINGS = {
   durationSec: null,
   startsAt: null,
@@ -64,4 +75,7 @@ export const DEFAULT_EXAM_SETTINGS = {
   passPercent: 0,
   randomSubset: null,
   integrityPledge: false,
+  publicAccess: false,
+  guestFields: { class: true, studentId: true, extra: false },
+  antiCheat: { fullscreen: false, blockCopyPaste: false, blockCapture: false },
 } as const;

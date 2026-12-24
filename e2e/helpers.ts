@@ -31,7 +31,6 @@ export interface Account {
 }
 
 /** Signs up a fresh account on the auth emulator and completes onboarding.
- * `name` must contain only letters/spaces/.'- (app validation rejects digits).
  * `emailOverride` pins the address (used for the local admin account). */
 export async function signUp(page: Page, role: 'teacher' | 'student', name: string, emailOverride?: string): Promise<Account> {
   const id = stamp();

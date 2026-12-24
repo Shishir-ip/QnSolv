@@ -28,6 +28,21 @@ export function isTrustedImageUrl(url: string): boolean {
   );
 }
 
+/** Hosts whose audio/video files QnSolv is willing to play (the configured file store). */
+export const MEDIA_HOSTS = ['gofile.io'] as const;
+
+export function isTrustedMediaUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase();
+  return MEDIA_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`)) && !parsed.username && !parsed.password;
+}
+
 const text = (max: number) => z.string().max(max);
 const idField = z.string().min(1).max(64);
 const timestamp = z.number().int().nonnegative().max(8.64e15);
@@ -55,10 +70,17 @@ const optionSchema = z.object({
   image: imageUrl.nullable(),
 });
 
+export const mediaItemSchema = z.object({
+  kind: z.enum(['audio', 'video']),
+  url: z.url().max(2048).refine(isTrustedMediaUrl, { message: 'Media must come from the QnSolv file store' }),
+  name: text(120),
+});
+
 const questionCore = {
   id: idField,
   statement: text(LIMITS.maxStatementLength),
   images: imageList,
+  media: z.array(mediaItemSchema).max(LIMITS.maxMediaPerQuestion).optional(),
   marks,
   negativeMarks: marks.nullable(),
   required: z.boolean(),
@@ -257,6 +279,13 @@ export const examSettingsSchema = z.object({
   passPercent: z.number().min(0).max(100),
   randomSubset: z.number().int().min(1).max(LIMITS.maxQuestionsPerExam).nullable(),
   integrityPledge: z.boolean(),
+  publicAccess: z.boolean().optional(),
+  guestFields: z
+    .object({ class: z.boolean(), studentId: z.boolean(), extra: z.boolean() })
+    .optional(),
+  antiCheat: z
+    .object({ fullscreen: z.boolean(), blockCopyPaste: z.boolean(), blockCapture: z.boolean() })
+    .optional(),
 });
 
 export const examSchema = z.object({
@@ -265,6 +294,7 @@ export const examSchema = z.object({
   subject: text(LIMITS.maxSubjectLength),
   description: text(LIMITS.maxDescriptionLength),
   status: z.enum(['draft', 'published', 'archived']),
+  kind: z.enum(['exam', 'survey']).optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
   publishedAt: timestamp.nullable(),
@@ -299,6 +329,16 @@ export const examPasswordBody = z.object({ examId: examIdSchema, password: passw
 export const linkJoinBody = z.object({
   examId: examIdSchema,
   password: z.string().max(LIMITS.maxPasswordLength).optional(),
+});
+
+/** A guest (no account) joining a public exam. Name is required; the rest are optional. */
+export const guestJoinBody = z.object({
+  examId: examIdSchema,
+  name: z.string().trim().min(2).max(LIMITS.maxGuestNameLength),
+  password: z.string().max(LIMITS.maxPasswordLength).optional(),
+  class: z.string().trim().max(LIMITS.maxGuestFieldLength).optional(),
+  studentId: z.string().trim().max(LIMITS.maxGuestFieldLength).optional(),
+  extra: z.string().trim().max(LIMITS.maxGuestFieldLength).optional(),
 });
 
 export const exceptionBody = z.object({

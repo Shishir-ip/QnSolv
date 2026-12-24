@@ -978,8 +978,8 @@ export function ExamBuilderPage() {
               <Field label="Default negative marks">
                 <Input type="number" min={0} step={0.25} value={settings.negativeMarks} onChange={(e) => patchSettings({ negativeMarks: Math.max(0, Number(e.target.value) || 0) })} />
               </Field>
-              <Field label="Pass % (0 = off)">
-                <Input type="number" min={0} max={100} value={settings.passPercent} onChange={(e) => patchSettings({ passPercent: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} />
+              <Field label="Pass % (0 = off)" htmlFor="exam-pass-percent">
+                <Input id="exam-pass-percent" type="number" min={0} max={100} value={settings.passPercent} onChange={(e) => patchSettings({ passPercent: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} />
               </Field>
             </div>
           </Card>

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Search, UserMinus, UserPlus, Users, WifiOff } from 'lucide-react';
+import { CalendarClock, FileUp, Search, UserMinus, UserPlus, Users, WifiOff } from 'lucide-react';
 import type { RosterEntry, Submission } from '@shared/types';
 import type { AssignResponse } from '@shared/api-contract';
 import { apiPost } from '@/api/client';
@@ -23,6 +23,7 @@ import { useTeacherExams, useTeacherSubmissions } from '../lib/hooks';
 import { links } from '../lib/links';
 import { compareNumbers, compareText, isFinished, matchesQuery, mean, scoreOf, startOfMonth } from '../lib/stats';
 import { DataError, FadeUp, Loading, SearchInput, SortSelect, Sparkline, StudentCell } from '../lib/ui';
+import { ImportStudentsModal } from './ImportStudentsModal';
 
 type SortKey = 'name' | 'recent' | 'exams' | 'average';
 
@@ -104,6 +105,7 @@ export function StudentsPage() {
   const [assignUids, setAssignUids] = useState<string[] | null>(null);
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const subs = subsLive.data;
   const rows = useMemo(() => buildRows(roster ?? [], subs ?? []), [roster, subs]);
@@ -235,14 +237,19 @@ export function StudentsPage() {
         title="Students"
         description={roster ? `${pluralize(roster.length, 'saved student')} on your roster.` : 'Save students once, then assign them to any exam.'}
         actions={
-          <Button
-            onClick={() => {
-              searchCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              searchCardRef.current?.querySelector('input')?.focus({ preventScroll: true });
-            }}
-          >
-            <UserPlus aria-hidden /> Add students
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setImportOpen(true)}>
+              <FileUp aria-hidden /> Import list
+            </Button>
+            <Button
+              onClick={() => {
+                searchCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                searchCardRef.current?.querySelector('input')?.focus({ preventScroll: true });
+              }}
+            >
+              <UserPlus aria-hidden /> Add students
+            </Button>
+          </div>
         }
       />
 
@@ -447,6 +454,8 @@ export function StudentsPage() {
           </ul>
         )}
       </Modal>
+
+      <ImportStudentsModal open={importOpen} onClose={() => setImportOpen(false)} rosterIds={rosterIds} />
     </>
   );
 }

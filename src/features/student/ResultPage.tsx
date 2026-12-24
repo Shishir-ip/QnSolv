@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Award, CheckCircle2, Clock, EyeOff, RotateCcw, Trophy, XCircle } from 'lucide-react';
 import type { AnswerKey, Exam, InboxEntry, Question } from '@shared/types';
 import { getAnswerKeyIfAllowed, getInboxEntry, loadStudentExam } from '@/data/exams';
 import { useAuth } from '@/stores/authStore';
 import { Badge } from '@/components/ui/Badge';
-import { buttonLinkClass } from '@/components/ui/Button';
+import { Button, buttonLinkClass } from '@/components/ui/Button';
 import { Card, StatCard } from '@/components/ui/Card';
 import { PageLoader, Skeleton } from '@/components/ui/Navigation';
 import { PageHeader } from '@/components/kit/PageHeader';
 import { AnswerReview, VerdictBadge } from '@/components/exam';
 import { formatDuration, formatMarks, formatPercent } from '@/lib/format';
+import type { CertificateData } from '@/lib/certificate';
+import { CertificateModal } from './CertificateModal';
 import { CountUp, LoadFailed } from './common';
 import { useSubmission } from './hooks';
 import { examPath, leaderboardPath, studentHomePath } from './paths';
@@ -25,11 +27,15 @@ export function ResultPage() {
   const [inbox, setInbox] = useState<InboxEntry | null>(null);
   const [keys, setKeys] = useState<Record<string, AnswerKey> | null>(null);
   const [examErr, setExamErr] = useState<string | null>(null);
+  const [certOpen, setCertOpen] = useState(false);
   const [now] = useState(() => Date.now());
 
   const sub = subLive.data;
 
   const loadMeta = useCallback(async () => {
+    // The inbox copy carries the teacher's name (for the certificate) even when
+    // the exam itself loads fine, so fetch both in parallel.
+    const inboxPromise = uid ? getInboxEntry(uid, examId).catch(() => null) : Promise.resolve(null);
     try {
       const loaded = await loadStudentExam(examId);
       setExam(loaded.exam);
@@ -37,8 +43,8 @@ export function ResultPage() {
       setExamErr(null);
     } catch (err) {
       setExamErr(err instanceof Error ? err.message : 'Could not load exam details.');
-      if (uid) setInbox(await getInboxEntry(uid, examId).catch(() => null));
     }
+    setInbox(await inboxPromise);
   }, [examId, uid]);
 
   useEffect(() => {
@@ -56,6 +62,24 @@ export function ResultPage() {
     }
     void getAnswerKeyIfAllowed(examId).then(setKeys).catch(() => setKeys(null));
   }, [canSeeAnswers, examId, sub?.status, sub?.gradedAt]);
+
+  /** A certificate exists only for fully graded, passed attempts with visible scores. */
+  const certData = useMemo<CertificateData | null>(() => {
+    if (!sub || sub.status !== 'graded' || !sub.grading || sub.grading.passed !== true) return null;
+    if (!(exam?.settings.showScore ?? true)) return null;
+    return {
+      studentName: sub.student.name,
+      examTitle: exam?.title ?? inbox?.title ?? 'Exam',
+      subject: exam?.subject || inbox?.subject || null,
+      teacherName: inbox?.ownerName ?? null,
+      obtained: sub.grading.obtained,
+      total: sub.grading.total,
+      percent: sub.grading.percent,
+      passPercent: exam?.settings.passPercent ?? 0,
+      completedAt: sub.submittedAt ?? sub.gradedAt ?? Date.now(),
+      certificateId: sub.id,
+    };
+  }, [sub, exam, inbox]);
 
   if (subLive.failed) {
     return <LoadFailed title="Could not load your result" message="Your attempt could not be loaded. Check your connection and try again." onRetry={subLive.retry} />;
@@ -91,6 +115,11 @@ export function ResultPage() {
         description={`Attempt #${sub.attempt} · ${sub.autoSubmitted ? 'Auto-submitted when time ended' : 'Submitted'}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {certData && (
+              <Button variant="secondary" size="sm" onClick={() => setCertOpen(true)}>
+                <Award aria-hidden /> Certificate
+              </Button>
+            )}
             {canLeaderboard && (
               <Link to={`${leaderboardPath}?exam=${examId}`} className={buttonLinkClass('secondary', 'sm')}>
                 <Trophy aria-hidden /> Leaderboard
@@ -149,11 +178,16 @@ export function ResultPage() {
       )}
 
       {grading && grading.obtained > 0 && passPercent > 0 && showScore && (
-        <div className="flex items-center gap-2 text-sm font-medium">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
           <Award className={grading.passed ? 'size-4 text-success' : 'size-4 text-danger'} aria-hidden />
           <span className={grading.passed ? 'text-success' : 'text-danger'}>
             {grading.passed ? `Passed (target ${passPercent}%)` : `Did not reach pass mark (${passPercent}%)`}
           </span>
+          {certData && (
+            <button type="button" onClick={() => setCertOpen(true)} className="text-xs font-semibold text-foreground underline underline-offset-4 hover:opacity-70">
+              Get your certificate
+            </button>
+          )}
         </div>
       )}
 
@@ -200,6 +234,8 @@ export function ResultPage() {
       {examErr && !exam && (
         <p className="text-center text-xs text-muted">Question text could not be loaded right now.</p>
       )}
+
+      <CertificateModal open={certOpen} onClose={() => setCertOpen(false)} data={certData} />
     </div>
   );
 }
