@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   FileText,
+  HardDrive,
   History,
   LayoutDashboard,
   LogOut,
@@ -39,6 +40,7 @@ const ADMIN_NAV: AdminNavItem[] = [
   { to: '/admin/users', label: 'Users', short: 'Users', icon: Users },
   { to: '/admin/exams', label: 'Exams', short: 'Exams', icon: FileText },
   { to: '/admin/announcements', label: 'Announcements', short: 'Announce', icon: Megaphone },
+  { to: '/admin/storage', label: 'Storage', short: 'Storage', icon: HardDrive },
   { to: '/admin/activity', label: 'Activity log', short: 'Activity', icon: History },
 ];
 
@@ -188,7 +190,7 @@ export function AdminShell() {
         aria-label="Admin"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/92 backdrop-blur-md lg:hidden safe-bottom"
       >
-        <div className="mx-auto grid h-16 max-w-lg grid-cols-5">
+        <div className="mx-auto grid h-16 max-w-lg grid-cols-6">
           {ADMIN_NAV.map((item) => {
             const active = isActive(item, location.pathname);
             return (

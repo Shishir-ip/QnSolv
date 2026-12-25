@@ -4,7 +4,7 @@ import type { Answer, AnswerKey, Question, QuestionResult, ReviewEntry, Verdict 
 import { parseFillSegments } from '@shared/questions';
 import { cn } from '@/lib/cn';
 import { formatMarks } from '@/lib/format';
-import { LETTERS, AnimatedMarks, VerdictBadge, typeLabel, QuestionImages, RichText } from './parts';
+import { LETTERS, AnimatedMarks, VerdictBadge, typeLabel, QuestionImages, QuestionMediaView, RichText } from './parts';
 import { Input, Textarea } from '../ui/Field';
 import { HotspotCanvas } from './HotspotCanvas';
 import { useLightbox } from '../ui/Lightbox';
@@ -129,6 +129,7 @@ export function AnswerReview({ question: q, answerKey: key, answer, result, comm
           <p className="mb-1 text-xs font-medium text-muted">{typeLabel(q)}</p>
           <RichText text={q.statement} />
           <QuestionImages images={q.images} className="mt-3" />
+          <QuestionMediaView media={q.media} className="mt-3" />
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <VerdictBadge verdict={shownVerdict} />

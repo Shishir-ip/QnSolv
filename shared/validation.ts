@@ -28,8 +28,8 @@ export function isTrustedImageUrl(url: string): boolean {
   );
 }
 
-/** Hosts whose audio/video files QnSolv is willing to play (the configured file store). */
-export const MEDIA_HOSTS = ['gofile.io'] as const;
+/** Hosts whose audio/video files QnSolv is willing to play (S3-compatible media buckets). */
+export const MEDIA_HOSTS = ['backblazeb2.com', 'r2.dev', 'r2.cloudflarestorage.com'] as const;
 
 export function isTrustedMediaUrl(url: string): boolean {
   let parsed: URL;
@@ -384,3 +384,75 @@ export const profileBody = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   photoURL: z.url().max(2048).nullable().optional(),
 });
+
+/* ───────────────────────── file storage & question media ───────────────────────── */
+
+/** Content types the runner can play inline; the extension is derived server-side from this. */
+export const MEDIA_CONTENT_TYPES: Record<string, { kind: 'audio' | 'video'; ext: string }> = {
+  'audio/mpeg': { kind: 'audio', ext: 'mp3' },
+  'audio/mp4': { kind: 'audio', ext: 'm4a' },
+  'audio/wav': { kind: 'audio', ext: 'wav' },
+  'audio/x-wav': { kind: 'audio', ext: 'wav' },
+  'audio/ogg': { kind: 'audio', ext: 'ogg' },
+  'audio/webm': { kind: 'audio', ext: 'webm' },
+  'audio/aac': { kind: 'audio', ext: 'aac' },
+  'audio/flac': { kind: 'audio', ext: 'flac' },
+  'video/mp4': { kind: 'video', ext: 'mp4' },
+  'video/webm': { kind: 'video', ext: 'webm' },
+  'video/ogg': { kind: 'video', ext: 'ogv' },
+  'video/quicktime': { kind: 'video', ext: 'mov' },
+};
+
+export const mediaPrepareBody = z.object({
+  name: text(120).refine((v) => v.trim().length > 0, 'File name is required'),
+  kind: z.enum(['audio', 'video']),
+  contentType: z.string().refine((v) => v in MEDIA_CONTENT_TYPES, 'Unsupported audio/video format'),
+  sizeBytes: z.number().int().positive().max(LIMITS.maxMediaUploadBytes),
+});
+
+/** Object keys are generated server-side; keep the charset tight so they are safe inside a URL path. */
+export const mediaFinalizeBody = z.object({
+  key: z.string().regex(/^media\/[A-Za-z0-9._/-]{6,160}$/, 'Invalid media key').refine((v) => !v.includes('..'), 'Invalid media key'),
+  name: text(120).refine((v) => v.trim().length > 0, 'File name is required'),
+  kind: z.enum(['audio', 'video']),
+});
+
+const storageName = z.string().trim().min(1).max(60);
+const storageId = z.string().min(1).max(64);
+const storagePreset = z.enum(['b2', 'r2', 'custom']);
+const storageRegion = z.string().trim().min(2).max(40).regex(/^[a-z0-9-]+$/, 'Region may only contain lowercase letters, numbers and hyphens');
+const storageBucket = z.string().trim().min(3).max(63).regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'Invalid bucket name');
+const storageKeyId = z.string().trim().min(8).max(200).regex(/^\S+$/, 'Key ID cannot contain spaces');
+const storageSecret = z.string().trim().min(8).max(200).regex(/^\S+$/, 'Secret key cannot contain spaces');
+const storageUrl = z.url().max(300).refine((v) => v.startsWith('https://'), 'Must be an https:// URL');
+
+/** Fields shared by add and update; the server resolves endpoint/publicBase from the preset when omitted. */
+export const storageProviderBody = z.object({
+  name: storageName,
+  preset: storagePreset,
+  region: storageRegion,
+  bucket: storageBucket,
+  accessKeyId: storageKeyId,
+  secretAccessKey: storageSecret,
+  endpoint: storageUrl.optional(),
+  publicBase: storageUrl.optional(),
+});
+
+export const storageActionBody = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('add'), ...storageProviderBody.shape }),
+  z.object({
+    action: z.literal('update'),
+    id: storageId,
+    name: storageName.optional(),
+    preset: storagePreset.optional(),
+    region: storageRegion.optional(),
+    bucket: storageBucket.optional(),
+    accessKeyId: storageKeyId.optional(),
+    secretAccessKey: storageSecret.optional(),
+    endpoint: storageUrl.optional(),
+    publicBase: storageUrl.optional(),
+  }),
+  z.object({ action: z.literal('toggle'), id: storageId, enabled: z.boolean() }),
+  z.object({ action: z.literal('delete'), id: storageId }),
+  z.object({ action: z.literal('test'), id: storageId }),
+]);

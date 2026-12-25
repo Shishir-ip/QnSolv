@@ -46,6 +46,7 @@ const AdminUsersPage = lazy(() => import('@/features/admin/AdminUsersPage').then
 const AdminUserDetailPage = lazy(() => import('@/features/admin/AdminUserDetailPage').then((m) => ({ default: m.AdminUserDetailPage })));
 const AdminExamsPage = lazy(() => import('@/features/admin/AdminExamsPage').then((m) => ({ default: m.AdminExamsPage })));
 const AdminBroadcastPage = lazy(() => import('@/features/admin/AdminBroadcastPage').then((m) => ({ default: m.AdminBroadcastPage })));
+const AdminStoragePage = lazy(() => import('@/features/admin/AdminStoragePage').then((m) => ({ default: m.AdminStoragePage })));
 const AdminLogPage = lazy(() => import('@/features/admin/AdminLogPage').then((m) => ({ default: m.AdminLogPage })));
 
 function WithLoader({ children }: { children: ReactNode }) {
@@ -158,6 +159,7 @@ export function AppRoutes() {
               <Route path="/admin/users/:uid" element={<AdminUserDetailPage />} />
               <Route path="/admin/exams" element={<AdminExamsPage />} />
               <Route path="/admin/announcements" element={<AdminBroadcastPage />} />
+              <Route path="/admin/storage" element={<AdminStoragePage />} />
               <Route path="/admin/activity" element={<AdminLogPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

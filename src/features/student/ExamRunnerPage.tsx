@@ -31,7 +31,7 @@ import { Button, buttonLinkClass } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Drawer } from '@/components/ui/Overlay';
 import { PageLoader, Progress } from '@/components/ui/Navigation';
-import { AnswerInput, FlagButton, MarksTag, PassagePanel, QuestionImages, RichText } from '@/components/exam';
+import { AnswerInput, FlagButton, MarksTag, PassagePanel, QuestionImages, QuestionMediaView, RichText } from '@/components/exam';
 import { useDocumentTitle, useNow, useVisibilityChangeCount } from '@/lib/hooks';
 import { formatClock, formatRelative, pluralize } from '@/lib/format';
 import { hapticError, hapticSelection, hapticSuccess, hapticTap } from '@/lib/haptics';
@@ -463,6 +463,7 @@ export function ExamRunnerPage() {
 
             {q.statement.trim() && <RichText text={q.statement} className="mt-4 text-[15px] leading-7 text-foreground" />}
             {q.images.length > 0 && <QuestionImages images={q.images} className="mt-4" />}
+            <QuestionMediaView media={q.media} className="mt-4" />
 
             <div className="mt-5">
               <AnswerInput

@@ -2,6 +2,7 @@ export {
   LETTERS,
   OptionLetter,
   QuestionImages,
+  QuestionMediaView,
   RichText,
   MarksTag,
   VerdictBadge,

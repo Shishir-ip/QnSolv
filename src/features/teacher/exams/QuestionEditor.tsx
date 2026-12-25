@@ -22,6 +22,7 @@ import { Switch } from '@/components/ui/Controls';
 import { ImageUploader, MultiImageUploader } from '@/components/ui/ImageInput';
 import { KeyEditor, typeLabel } from '@/components/exam';
 import { NumberInput } from '../lib/ui';
+import { QuestionMediaInput } from './QuestionMediaInput';
 
 const CHILD_TYPES = QUESTION_TYPES.filter((t) => t.type !== 'passage');
 
@@ -215,6 +216,13 @@ export function QuestionEditor({
             label="Question images (optional)"
           />
         )}
+
+        {/* Audio / video clips — every question type */}
+        <QuestionMediaInput
+          value={q.media ?? []}
+          onChange={(media) => onChange({ ...q, media })}
+          disabled={disabled}
+        />
 
         {/* ───── Type-specific editors ───── */}
         {(q.type === 'mcq' || q.type === 'multi') && (

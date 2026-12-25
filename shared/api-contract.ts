@@ -8,7 +8,7 @@
  * Client usage:  `apiPost<PublishResponse>('/api/exams/publish', { examId })`
  */
 
-import type { ExamException, GradingSummary, Role, SubmissionStatus, UserRecord } from './types.js';
+import type { ExamException, GradingSummary, QuestionMedia, Role, SubmissionStatus, UserRecord } from './types.js';
 
 /* ───────────── account ───────────── */
 
@@ -279,3 +279,43 @@ export interface ProfileResponse {
   ok: true;
   user: UserRecord;
 }
+
+/* ───────────── file storage & question media ───────────── */
+
+/** Masked S3-compatible storage account row for the admin console — secrets never leave the server. */
+export interface StorageProviderRow {
+  id: string;
+  name: string;
+  enabled: boolean;
+  createdAt: number;
+  preset: 'b2' | 'r2' | 'custom';
+  region: string;
+  bucket: string;
+  endpointHost: string;
+  publicBase: string;
+  keyIdLast4: string;
+}
+
+export interface StorageListResponse {
+  providers: StorageProviderRow[];
+  maxProviders: number;
+}
+
+export interface StorageActionResponse {
+  ok: true;
+  providers: StorageProviderRow[];
+}
+
+/** Server hands the browser a presigned PUT so large clips upload straight to the bucket. */
+export interface MediaPrepareResponse {
+  uploadUrl: string;
+  method: 'PUT';
+  /** The browser must send this exact Content-Type header with the PUT. */
+  contentType: string;
+  /** Playable URL once the upload completes. */
+  publicUrl: string;
+  /** Object key echoed back to /api/media/finalize. */
+  key: string;
+}
+
+export type MediaFinalizeResponse = QuestionMedia;

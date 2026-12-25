@@ -15,6 +15,7 @@ import h_admin_exam_action from './_routes/admin/exam-action.js';
 import h_admin_exams from './_routes/admin/exams.js';
 import h_admin_log from './_routes/admin/log.js';
 import h_admin_stats from './_routes/admin/stats.js';
+import h_admin_storage from './_routes/admin/storage.js';
 import h_admin_user from './_routes/admin/user.js';
 import h_admin_user_action from './_routes/admin/user-action.js';
 import h_admin_users from './_routes/admin/users.js';
@@ -33,6 +34,8 @@ import h_exams_unassign from './_routes/exams/unassign.js';
 import h_grading_review from './_routes/grading/review.js';
 import h_link_join from './_routes/link/join.js';
 import h_me from './_routes/me.js';
+import h_media_finalize from './_routes/media/finalize.js';
+import h_media_prepare from './_routes/media/prepare.js';
 import h_releases_latest from './_routes/releases/latest.js';
 import h_students_add from './_routes/students/add.js';
 import h_students_remove from './_routes/students/remove.js';
@@ -47,6 +50,7 @@ const routes: Record<string, ApiHandler> = {
   '/api/admin/exams': h_admin_exams,
   '/api/admin/log': h_admin_log,
   '/api/admin/stats': h_admin_stats,
+  '/api/admin/storage': h_admin_storage,
   '/api/admin/user': h_admin_user,
   '/api/admin/user-action': h_admin_user_action,
   '/api/admin/users': h_admin_users,
@@ -65,6 +69,8 @@ const routes: Record<string, ApiHandler> = {
   '/api/grading/review': h_grading_review,
   '/api/link/join': h_link_join,
   '/api/me': h_me,
+  '/api/media/finalize': h_media_finalize,
+  '/api/media/prepare': h_media_prepare,
   '/api/releases/latest': h_releases_latest,
   '/api/students/add': h_students_add,
   '/api/students/remove': h_students_remove,
