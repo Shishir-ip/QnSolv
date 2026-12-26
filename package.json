@@ -1,7 +1,7 @@
 {
   "name": "qnsolv",
   "private": true,
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "QnSolv — teachers share exams, students solve them. Web + Android.",
   "type": "module",
   "engines": {
@@ -48,6 +48,7 @@
     "motion": "^15.0.2",
     "nanoid": "^6.0.2",
     "pdfjs-dist": "^6.5.438",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",

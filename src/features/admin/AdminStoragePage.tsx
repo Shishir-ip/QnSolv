@@ -20,18 +20,18 @@ const PRESET_LABEL: Record<Preset, string> = { b2: 'Backblaze B2', r2: 'Cloudfla
 const SETUP_STEPS: Record<Preset, string[]> = {
   b2: [
     'Create a free account at backblaze.com (no card needed) and open B2 Cloud Storage.',
-    'Create a bucket — set Files in Bucket to Public, and note the bucket name and region (e.g. us-west-004).',
+    'Create a bucket — Private is fine (no card or fee needed; QnSolv signs every playback link). Note the bucket name and region (e.g. us-west-004).',
     'Under Application Keys, add a key with readFiles + writeFiles + deleteFiles access to that bucket. Copy the keyID and applicationKey.',
     'Paste them below. QnSolv runs a write/read/delete probe before saving, so you know it works.',
   ],
   r2: [
     'In the Cloudflare dashboard open R2 (free tier, card required) and create a bucket.',
-    'Bucket → Settings → Public access: enable the r2.dev public URL and copy it (https://pub-….r2.dev).',
+    'Bucket → Settings → Public access: copy the r2.dev URL (https://pub-….r2.dev) — it identifies the bucket; files can stay private.',
     'R2 → Manage R2 API Tokens: create a token with Object Read & Write. Copy the Access Key ID and Secret Access Key.',
     'Paste the account endpoint (https://<account-id>.r2.cloudflarestorage.com), region "auto", and the r2.dev URL below.',
   ],
   custom: [
-    'Use any S3-compatible service (MinIO, Wasabi, …) with a publicly readable bucket or public playback domain.',
+    'Use any S3-compatible service (MinIO, Wasabi, …). The bucket can be private — QnSolv signs every playback link.',
     'Create a key with object read/write/delete access to the bucket.',
     'Paste the https endpoint, region, bucket and keys below. The playback base must be a B2 or R2 host — those are the hosts students are allowed to play media from.',
   ],
@@ -326,9 +326,9 @@ export function AdminStoragePage() {
               <Input id="storage-endpoint" value={form.endpoint} onChange={(e) => set({ endpoint: e.target.value })} maxLength={300} placeholder="https://…" autoComplete="off" />
             </Field>
             <Field
-              label={needsEndpoint ? 'Public playback base (required)' : 'Public playback base (optional)'}
+              label={needsEndpoint ? 'Playback base (required)' : 'Playback base (optional)'}
               htmlFor="storage-public"
-              hint={form.preset === 'b2' ? 'Leave empty to use the public bucket URL automatically.' : 'The r2.dev public URL (https://pub-….r2.dev). Files must be publicly readable.'}
+              hint={form.preset === 'b2' ? 'Leave empty to use the bucket URL automatically.' : 'The r2.dev URL (https://pub-….r2.dev). Files can stay private — playback links are signed.'}
             >
               <Input id="storage-public" value={form.publicBase} onChange={(e) => set({ publicBase: e.target.value })} maxLength={300} placeholder="https://…" autoComplete="off" />
             </Field>

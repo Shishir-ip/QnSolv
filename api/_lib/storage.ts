@@ -1,7 +1,7 @@
 import { adminDb } from './firebase.js';
 import { ApiError } from './http.js';
 import { randomId } from '../../shared/ids.js';
-import { isTrustedMediaUrl } from '../../shared/validation.js';
+import { isTrustedMediaUrl, MEDIA_KEY_PATTERN } from '../../shared/validation.js';
 import { presignUrl, s3SignedFetch } from './s3.js';
 import type { S3Config } from './s3.js';
 
@@ -90,9 +90,29 @@ export function toS3Config(p: StorageProvider): S3Config {
   };
 }
 
-/** Public playback URL for an object key. */
+/** Canonical stored URL for an object key. Playback goes through /api/media/play, so the bucket may be private. */
 export function publicUrlFor(p: StorageProvider, key: string): string {
   return `${p.publicBase.replace(/\/+$/, '')}/${key}`;
+}
+
+/**
+ * Matches a stored media URL back to its provider (any provider, including disabled
+ * ones, so old clips keep playing) and extracts the object key. Returns null when the
+ * URL is untrusted, belongs to no connected bucket, or the key is malformed.
+ */
+export function resolvePlayback(
+  providers: StorageProvider[],
+  url: string,
+): { provider: StorageProvider; key: string } | null {
+  if (!isTrustedMediaUrl(url)) return null;
+  for (const p of providers) {
+    const base = p.publicBase.replace(/\/+$/, '');
+    if (!url.startsWith(`${base}/`)) continue;
+    const key = url.slice(base.length + 1);
+    if (!MEDIA_KEY_PATTERN.test(key) || key.includes('..')) return null;
+    return { provider: p, key };
+  }
+  return null;
 }
 
 export interface ProviderInput {
@@ -132,7 +152,7 @@ export function resolveProvider(input: ProviderInput): Omit<StorageProvider, 'id
       throw new ApiError(
         400,
         'storage_public_base_required',
-        'Add the public playback base URL — for R2 enable the r2.dev public URL (Bucket → Settings → Public access) and paste it here. The bucket must serve files publicly so students can play them without logging in.',
+        'Add the playback base URL — for R2 copy the r2.dev public URL (Bucket → Settings → Public access) and paste it here. It identifies the bucket; the files themselves can stay private because QnSolv signs every playback link.',
       );
     }
   }

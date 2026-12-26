@@ -106,7 +106,7 @@ test('admin storage: presets, setup steps and validation', async ({ page }) => {
   await page.getByLabel('Provider').selectOption('r2');
   await expect(page.getByText(/In the Cloudflare dashboard open R2/)).toBeVisible();
   await expect(page.getByLabel('Region')).toHaveValue('auto');
-  await expect(page.getByText(/r2\.dev public URL/).first()).toBeVisible();
+  await expect(page.getByText(/r2\.dev URL/).first()).toBeVisible();
 
   // Connect stays disabled until the required fields are filled.
   const connect = page.getByRole('button', { name: /Test & connect bucket/ });

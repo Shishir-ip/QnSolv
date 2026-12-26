@@ -10,7 +10,7 @@ export interface QrCodeProps {
 }
 
 /**
- * Dependency-free QR code (ECC M, quiet zone included in the matrix). Rendered as a single
+ * Scannable QR code (ECC M, quiet zone included in the matrix). Rendered as a single
  * SVG path with crispEdges so modules stay sharp at any scale. Black on white is intentional
  * and fixed — scanners need the contrast in dark mode too.
  */

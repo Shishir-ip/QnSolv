@@ -411,8 +411,10 @@ export const mediaPrepareBody = z.object({
 });
 
 /** Object keys are generated server-side; keep the charset tight so they are safe inside a URL path. */
+export const MEDIA_KEY_PATTERN = /^media\/[A-Za-z0-9._/-]{6,160}$/;
+
 export const mediaFinalizeBody = z.object({
-  key: z.string().regex(/^media\/[A-Za-z0-9._/-]{6,160}$/, 'Invalid media key').refine((v) => !v.includes('..'), 'Invalid media key'),
+  key: z.string().regex(MEDIA_KEY_PATTERN, 'Invalid media key').refine((v) => !v.includes('..'), 'Invalid media key'),
   name: text(120).refine((v) => v.trim().length > 0, 'File name is required'),
   kind: z.enum(['audio', 'video']),
 });

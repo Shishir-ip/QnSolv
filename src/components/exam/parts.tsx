@@ -3,6 +3,7 @@ import { Flag } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { Answer, Question, QuestionMedia, QuestionType, Verdict } from '@shared/types';
 import { renderRich } from '@/lib/markdown';
+import { mediaPlayUrl } from '@/lib/media';
 import { cn } from '@/lib/cn';
 import { useLightbox } from '../ui/Lightbox';
 import { Badge } from '../ui/Badge';
@@ -56,10 +57,10 @@ export function QuestionMediaView({ media, className }: { media?: QuestionMedia[
       {media.map((m, i) => (
         <figure key={`${m.url}-${i}`} className="overflow-hidden rounded-lg border border-line bg-surface-2">
           {m.kind === 'video' ? (
-            <video src={m.url} controls preload="metadata" playsInline className="max-h-[360px] w-full bg-black" />
+            <video src={mediaPlayUrl(m.url)} controls preload="metadata" playsInline className="max-h-[360px] w-full bg-black" />
           ) : (
             <div className="p-3">
-              <audio src={m.url} controls preload="metadata" className="w-full" />
+              <audio src={mediaPlayUrl(m.url)} controls preload="metadata" className="w-full" />
             </div>
           )}
           <figcaption className="border-t border-line px-3 py-1.5 text-xs text-muted">{m.name}</figcaption>

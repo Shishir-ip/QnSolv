@@ -41,6 +41,7 @@ import h_link_info from './_routes/link/info.js';
 import h_link_join from './_routes/link/join.js';
 import h_me from './_routes/me.js';
 import h_media_finalize from './_routes/media/finalize.js';
+import h_media_play from './_routes/media/play.js';
 import h_media_prepare from './_routes/media/prepare.js';
 import h_releases_latest from './_routes/releases/latest.js';
 import h_students_add from './_routes/students/add.js';
@@ -82,6 +83,7 @@ const routes: Record<string, ApiHandler> = {
   '/api/link/join': h_link_join,
   '/api/me': h_me,
   '/api/media/finalize': h_media_finalize,
+  '/api/media/play': h_media_play,
   '/api/media/prepare': h_media_prepare,
   '/api/releases/latest': h_releases_latest,
   '/api/students/add': h_students_add,
