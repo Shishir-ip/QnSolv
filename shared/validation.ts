@@ -456,3 +456,74 @@ export const storageActionBody = z.discriminatedUnion('action', [
   z.object({ action: z.literal('delete'), id: storageId }),
   z.object({ action: z.literal('test'), id: storageId }),
 ]);
+
+/* ───────────────────────── AI question studio ───────────────────────── */
+
+/** Question types the AI generator supports (a subset of the full catalogue). */
+export const AI_QUESTION_TYPES = ['mcq', 'multi', 'boolean', 'short', 'long', 'numeric', 'fill'] as const;
+export type AiQuestionType = (typeof AI_QUESTION_TYPES)[number];
+
+const aiProviderId = z.string().min(1).max(64);
+const aiProviderName = z.string().trim().min(1).max(60);
+const aiBaseUrl = z.url().max(300).refine((v) => v.startsWith('https://'), 'Base URL must be an https:// URL');
+const aiApiKey = z.string().trim().min(8).max(400).regex(/^\S+$/, 'API key cannot contain spaces');
+const aiModel = z.string().trim().min(1).max(120);
+
+export const aiProviderCreateBody = z.object({ name: aiProviderName, baseUrl: aiBaseUrl, apiKey: aiApiKey, model: aiModel });
+export const aiProviderUpdateBody = z.object({
+  id: aiProviderId,
+  name: aiProviderName.optional(),
+  baseUrl: aiBaseUrl.optional(),
+  apiKey: aiApiKey.optional(),
+  model: aiModel.optional(),
+});
+export const aiProviderDeleteBody = z.object({ id: aiProviderId });
+export const aiModelsBody = z.object({ providerId: aiProviderId });
+
+export const aiChatOptionsSchema = z.object({
+  difficulty: z.enum(['easy', 'medium', 'hard', 'mixed']).optional(),
+  marks: z.number().min(0).max(LIMITS.maxMarks).optional(),
+  count: z.number().int().min(1).max(60).optional(),
+  types: z.array(z.enum(AI_QUESTION_TYPES)).max(AI_QUESTION_TYPES.length).optional(),
+  language: z.string().trim().max(60).optional(),
+  instructions: z.string().max(2000).optional(),
+});
+
+/** Images travel as base64 data URLs so no external host is ever contacted from the browser. */
+const aiImageDataUrl = z
+  .string()
+  .max(6_000_000)
+  .regex(/^data:image\/(jpeg|png|gif|webp|bmp);base64,[A-Za-z0-9+/=]+$/, 'Images must be base64 data URLs');
+
+export const aiChatMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().max(80_000),
+  images: z.array(aiImageDataUrl).max(4).optional(),
+});
+
+export const aiChatBody = z.object({
+  providerId: aiProviderId,
+  messages: z.array(aiChatMessageSchema).min(1).max(40),
+  options: aiChatOptionsSchema.optional(),
+  wantQuestions: z.boolean(),
+});
+
+/** One simplified question item as the model is instructed to output it. */
+export const aiDraftItemSchema = z.object({
+  type: z.enum(AI_QUESTION_TYPES),
+  prompt: z.string().trim().min(1).max(LIMITS.maxStatementLength),
+  marks: z.number().min(0).max(LIMITS.maxMarks).optional(),
+  explanation: z.string().max(LIMITS.maxExplanationLength).optional(),
+  options: z.array(z.string().trim().min(1).max(500)).max(LIMITS.maxOptions).optional(),
+  correctIndex: z.number().int().min(0).optional(),
+  correctIndexes: z.array(z.number().int().min(0)).max(LIMITS.maxOptions).optional(),
+  correct: z.boolean().optional(),
+  accepted: z.array(z.string().trim().min(1).max(500)).max(LIMITS.maxAcceptedAnswers).optional(),
+  modelAnswer: z.string().max(LIMITS.maxModelAnswerLength).optional(),
+  value: z.number().finite().optional(),
+  tolerance: z.number().min(0).max(1e12).optional(),
+  unit: z.string().max(30).optional(),
+  blanks: z.array(z.array(z.string().trim().min(1).max(500)).min(1).max(LIMITS.maxAcceptedAnswers)).max(100).optional(),
+});
+
+export type AiDraftItem = z.infer<typeof aiDraftItemSchema>;

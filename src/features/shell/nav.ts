@@ -5,6 +5,7 @@ import {
   History,
   LayoutDashboard,
   LibraryBig,
+  Sparkles,
   Trophy,
   Users,
   type LucideIcon,
@@ -23,6 +24,7 @@ export interface NavItem {
 export const TEACHER_NAV: NavItem[] = [
   { to: '/teacher', label: 'Dashboard', short: 'Home', icon: LayoutDashboard, end: true },
   { to: '/teacher/exams', label: 'Exams', short: 'Exams', icon: FileText },
+  { to: '/teacher/ai-studio', label: 'AI Studio', short: 'AI', icon: Sparkles },
   { to: '/teacher/bank', label: 'Question bank', short: 'Bank', icon: LibraryBig },
   { to: '/teacher/students', label: 'Students', short: 'Students', icon: Users },
   { to: '/teacher/analytics', label: 'Analytics', short: 'Stats', icon: ChartColumn },

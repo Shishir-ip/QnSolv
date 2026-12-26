@@ -7,6 +7,7 @@ import {
   KeyRound,
   Link2,
   Lock,
+  QrCode as QrCodeIcon,
   RotateCcw,
   Search,
   Share2,
@@ -31,6 +32,8 @@ import { Card } from '@/components/ui/Card';
 import { Switch } from '@/components/ui/Controls';
 import { Field, PasswordInput } from '@/components/ui/Field';
 import { EmptyState, Skeleton } from '@/components/ui/Navigation';
+import { Modal } from '@/components/ui/Overlay';
+import { QrCode } from '@/components/ui/QrCode';
 import { PageHeader } from '@/components/kit/PageHeader';
 import { formatDateTime, pluralize } from '@/lib/format';
 import { sharePayload } from '@/lib/share';
@@ -55,6 +58,7 @@ export function ShareExamPage() {
 
   const [passwordInput, setPasswordInput] = useState('');
   const [savingPwd, setSavingPwd] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const [exceptionTarget, setExceptionTarget] = useState<ExamAccess | null>(null);
   const [exceptionExisting, setExceptionExisting] = useState<ExamException | null>(null);
@@ -274,6 +278,27 @@ export function ShareExamPage() {
             >
               <Share2 aria-hidden /> Share
             </Button>
+            <Button variant="secondary" size="sm" onClick={() => setQrOpen(true)}>
+              <QrCodeIcon aria-hidden /> QR code
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-lg border border-line bg-surface-2 p-3">
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              className="shrink-0 rounded-md bg-white p-1.5 transition hover:opacity-80"
+              aria-label="Show full-screen QR code"
+            >
+              <QrCode value={shareUrl} size={84} />
+            </button>
+            <div className="min-w-0 text-xs text-muted">
+              <p className="font-medium text-foreground">Scan to join</p>
+              <p>Project the full-screen QR in class so students can scan and participate instantly.</p>
+              <button type="button" className="mt-1 font-medium text-foreground underline underline-offset-2" onClick={() => setQrOpen(true)}>
+                Open full screen
+              </button>
+            </div>
           </div>
 
           <div className="border-t border-line pt-4">
@@ -469,6 +494,21 @@ export function ShareExamPage() {
           }}
         />
       )}
+
+      <Modal open={qrOpen} onClose={() => setQrOpen(false)} size="lg" title="Scan to join" description={exam.title}>
+        <div className="flex flex-col items-center gap-4 py-2">
+          <div className="rounded-xl bg-white p-4">
+            <QrCode value={shareUrl} className="size-[min(70vw,46vh)]" />
+          </div>
+          <code className="max-w-full truncate rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs text-foreground">{shareUrl}</code>
+          <div className="flex items-center gap-2">
+            <CopyButton text={shareUrl} label="Copy link" />
+            <Button variant="secondary" size="sm" onClick={() => setQrOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

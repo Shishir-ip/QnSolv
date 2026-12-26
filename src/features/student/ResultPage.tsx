@@ -15,7 +15,7 @@ import type { CertificateData } from '@/lib/certificate';
 import { CertificateModal } from './CertificateModal';
 import { CountUp, LoadFailed } from './common';
 import { useSubmission } from './hooks';
-import { examPath, leaderboardPath, studentHomePath } from './paths';
+import { examPath, guestLeaderboardPath, isGuestSession, leaderboardPath, studentHomePath } from './paths';
 import { answersUnavailableText, answersVisible, leaderboardVisible, visiblePercent } from './visibility';
 
 export function ResultPage() {
@@ -63,8 +63,11 @@ export function ResultPage() {
     void getAnswerKeyIfAllowed(examId).then(setKeys).catch(() => setKeys(null));
   }, [canSeeAnswers, examId, sub?.status, sub?.gradedAt]);
 
+  const isSurvey = exam?.kind === 'survey';
+
   /** A certificate exists only for fully graded, passed attempts with visible scores. */
   const certData = useMemo<CertificateData | null>(() => {
+    if (isSurvey) return null;
     if (!sub || sub.status !== 'graded' || !sub.grading || sub.grading.passed !== true) return null;
     if (!(exam?.settings.showScore ?? true)) return null;
     return {
@@ -104,15 +107,15 @@ export function ResultPage() {
   );
   const title = exam?.title ?? inbox?.title ?? 'Exam result';
   const durationSec = sub.submittedAt ? Math.max(1, Math.round((sub.submittedAt - sub.startedAt) / 1000)) : null;
-  const canLeaderboard = leaderboardVisible(exam?.settings.leaderboard ?? inbox?.leaderboard ?? 'off', deadlineAt, now);
+  const canLeaderboard = !isSurvey && leaderboardVisible(exam?.settings.leaderboard ?? inbox?.leaderboard ?? 'off', deadlineAt, now);
   const attemptsAllowed = inbox?.attempts ?? exam?.settings.attempts ?? 1;
 
   return (
     <div className="space-y-6 pb-10">
       <PageHeader
-        back={studentHomePath}
+        back={isGuestSession() ? examPath(examId) : studentHomePath}
         title={title}
-        description={`Attempt #${sub.attempt} · ${sub.autoSubmitted ? 'Auto-submitted when time ended' : 'Submitted'}`}
+        description={isSurvey ? 'Your response has been recorded' : `Attempt #${sub.attempt} · ${sub.autoSubmitted ? 'Auto-submitted when time ended' : 'Submitted'}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {certData && (
@@ -121,20 +124,35 @@ export function ResultPage() {
               </Button>
             )}
             {canLeaderboard && (
-              <Link to={`${leaderboardPath}?exam=${examId}`} className={buttonLinkClass('secondary', 'sm')}>
+              <Link to={isGuestSession() ? guestLeaderboardPath(examId) : `${leaderboardPath}?exam=${examId}`} className={buttonLinkClass('secondary', 'sm')}>
                 <Trophy aria-hidden /> Leaderboard
               </Link>
             )}
             {sub.attempt < attemptsAllowed && (
               <Link to={examPath(examId)} className={buttonLinkClass('primary', 'sm')}>
-                <RotateCcw aria-hidden /> Retake exam
+                <RotateCcw aria-hidden /> {isSurvey ? 'Submit another response' : 'Retake exam'}
               </Link>
             )}
           </div>
         }
       />
 
-      {sub.status === 'submitted' ? (
+      {isSurvey ? (
+        <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
+          <div className="flex items-center gap-3">
+            <span className="grid size-12 place-items-center rounded-2xl border border-line bg-success/10 text-success">
+              <CheckCircle2 className="size-5" aria-hidden />
+            </span>
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">Thank you — response recorded</h2>
+              <p className="text-sm text-muted">
+                {grading ? `You answered ${grading.correct} of ${grading.total} questions.` : 'Your answers were saved.'} There is no score for a survey — your responses help the organiser.
+              </p>
+            </div>
+          </div>
+          {durationSec !== null && <Badge>Time taken: {formatDuration(durationSec)}</Badge>}
+        </Card>
+      ) : sub.status === 'submitted' ? (
         <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
           <div className="flex items-center gap-3">
             <span className="grid size-12 place-items-center rounded-2xl border border-line bg-surface-2 text-muted">
@@ -194,8 +212,8 @@ export function ResultPage() {
       {/* ───── Per-question review ───── */}
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-foreground">Question breakdown</h2>
-          {!keys && (
+          <h2 className="text-base font-semibold text-foreground">{isSurvey ? 'Your responses' : 'Question breakdown'}</h2>
+          {!keys && !isSurvey && (
             <span className="inline-flex items-center gap-1.5 text-xs text-muted">
               <EyeOff className="size-3.5" aria-hidden />
               {exam ? answersUnavailableText({ showAnswers: exam.settings.showAnswers, deadlineAt: exam.settings.deadlineAt }, now) : 'Answers are not released yet.'}
@@ -214,7 +232,7 @@ export function ResultPage() {
                 <div key={q.id} className="rounded-xl border border-line bg-surface p-4 sm:p-5">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-muted">Question {idx + 1}</span>
-                    {sub.grading?.perQuestion[q.id] && <VerdictBadge verdict={sub.grading.perQuestion[q.id]!.verdict} />}
+                    {!isSurvey && sub.grading?.perQuestion[q.id] && <VerdictBadge verdict={sub.grading.perQuestion[q.id]!.verdict} />}
                   </div>
                   <AnswerReview
                     question={q}
@@ -223,6 +241,7 @@ export function ResultPage() {
                     result={sub.grading?.perQuestion[q.id]}
                     comment={sub.review?.[q.id]?.comment}
                     disabled
+                    survey={isSurvey}
                   />
                 </div>
               );

@@ -20,18 +20,20 @@ import { DataError, ExamBadge, Loading } from '../lib/ui';
 import { printReport } from '../lib/print';
 import { StudentsPanel } from './StudentsPanel';
 import { QuestionStats } from './QuestionStats';
+import { SurveyResults } from './SurveyResults';
 import { downloadResultsCsv } from './export';
 
 type Tab = 'students' | 'questions';
 
 function settingsLine(exam: NonNullable<ReturnType<typeof useExam>['data']>): string {
   const { settings } = exam;
-  return [
+  const parts = [
     settings.durationSec ? formatDuration(settings.durationSec) : 'No time limit',
     settings.deadlineAt ? `Due ${formatDateTime(settings.deadlineAt)}` : 'No deadline',
-    pluralize(settings.attempts, 'attempt'),
-    `Answers: ${showAnswersLabel[settings.showAnswers]}`,
-  ].join(' · ');
+    pluralize(settings.attempts, exam.kind === 'survey' ? 'response' : 'attempt'),
+  ];
+  if (exam.kind !== 'survey') parts.push(`Answers: ${showAnswersLabel[settings.showAnswers]}`);
+  return parts.join(' · ');
 }
 
 function ResultsSkeleton() {
@@ -47,12 +49,12 @@ function ResultsSkeleton() {
   );
 }
 
-function QuestionsTab({ state, subs }: { state: ReturnType<typeof useExamBundle>; subs: Submission[] }) {
+function QuestionsTab({ state, subs, survey }: { state: ReturnType<typeof useExamBundle>; subs: Submission[]; survey: boolean }) {
   const bundle = state.bundle;
   if (!bundle && state.error) return <DataError message={state.error} onRetry={() => void state.refresh()} title="Could not load the questions" />;
   if (!bundle) {
     return (
-      <Loading label="Loading question statistics">
+      <Loading label={survey ? 'Loading responses' : 'Loading question statistics'}>
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-32 rounded-xl" />
@@ -61,6 +63,7 @@ function QuestionsTab({ state, subs }: { state: ReturnType<typeof useExamBundle>
       </Loading>
     );
   }
+  if (survey) return <SurveyResults questions={bundle.questions} subs={subs} />;
   return <QuestionStats questions={bundle.questions} stats={collectQuestionStats(subs)} attempts={subs.filter((sub) => sub.grading !== null).length} />;
 }
 
@@ -80,6 +83,7 @@ export function ExamResultsPage() {
   const subs = subsLive.data;
   const ready = exam !== null && subs !== null;
   const error = live.error ?? subsLive.error;
+  const isSurvey = exam?.kind === 'survey';
 
   useDocumentTitle(exam ? `Results · ${exam.title}` : 'Results');
 
@@ -149,7 +153,7 @@ export function ExamResultsPage() {
         description={
           exam ? (
             <>
-              <span className="block">{[exam.subject, pluralize(exam.questionCount, 'question'), `${formatMarks(exam.totalMarks)} marks`].filter(Boolean).join(' · ')}</span>
+              <span className="block">{[exam.subject, pluralize(exam.questionCount, 'question'), isSurvey ? 'Survey · no marks' : `${formatMarks(exam.totalMarks)} marks`].filter(Boolean).join(' · ')}</span>
               <span className="block">{settingsLine(exam)}</span>
             </>
           ) : (
@@ -165,9 +169,11 @@ export function ExamResultsPage() {
               <Link to={links.editExam(exam.id)} className={buttonLinkClass('secondary', 'md')}>
                 <Pencil aria-hidden /> Edit
               </Link>
-              <Link to={links.leaderboard(exam.id)} className={buttonLinkClass('secondary', 'md')}>
-                <Trophy aria-hidden /> Leaderboard
-              </Link>
+              {!isSurvey && (
+                <Link to={links.leaderboard(exam.id)} className={buttonLinkClass('secondary', 'md')}>
+                  <Trophy aria-hidden /> Leaderboard
+                </Link>
+              )}
               <Menu
                 trigger={({ toggle }) => (
                   <Button variant="secondary" onClick={toggle}>
@@ -216,27 +222,29 @@ export function ExamResultsPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <StatCard label="Attempts" value={formatNumber(summary.attempts)} hint={summary.inProgress > 0 ? `${formatNumber(summary.inProgress)} in progress` : 'Every attempt on this exam'} />
-            <StatCard
-              label="Graded"
-              value={formatNumber(summary.graded)}
-              hint={summary.awaiting > 0 ? `${formatNumber(summary.awaiting)} awaiting marking` : 'All attempts are marked'}
-              tone={summary.awaiting > 0 ? 'warning' : 'neutral'}
-            />
-            <Card className="flex items-center gap-4 p-4">
-              <Ring value={summary.average ?? 0} size={64} stroke={6} label={summary.average === null ? 'No average yet' : `Average ${Math.round(summary.average)} percent`}>
-                <span className="text-[13px] leading-none font-semibold text-foreground tabular">{summary.average === null ? '—' : `${Math.round(summary.average)}%`}</span>
-              </Ring>
-              <div className="min-w-0">
-                <p className="text-xs font-medium tracking-wide text-muted uppercase">Average score</p>
-                <p className="mt-1 text-xs text-muted">{summary.scored > 0 ? `Across ${pluralize(summary.scored, 'scored attempt')}` : 'No scored attempts yet'}</p>
-              </div>
-            </Card>
-            <StatCard label="Highest score" value={summary.highest === null ? '—' : formatPercent(summary.highest)} hint={summary.highest === null ? 'Nothing scored yet' : 'Best marked attempt'} />
-            {passPercent > 0 && <StatCard label="Pass rate" value={summary.passRate === null ? '—' : `${summary.passRate}%`} hint={`${passPercent}% needed to pass`} tone="success" />}
-            <StatCard label="Needs marking" value={formatNumber(summary.awaiting)} hint={summary.awaiting > 0 ? 'Open an attempt to mark it' : 'Nothing waiting'} tone={summary.awaiting > 0 ? 'warning' : 'neutral'} />
-          </div>
+          {!isSurvey && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <StatCard label="Attempts" value={formatNumber(summary.attempts)} hint={summary.inProgress > 0 ? `${formatNumber(summary.inProgress)} in progress` : 'Every attempt on this exam'} />
+              <StatCard
+                label="Graded"
+                value={formatNumber(summary.graded)}
+                hint={summary.awaiting > 0 ? `${formatNumber(summary.awaiting)} awaiting marking` : 'All attempts are marked'}
+                tone={summary.awaiting > 0 ? 'warning' : 'neutral'}
+              />
+              <Card className="flex items-center gap-4 p-4">
+                <Ring value={summary.average ?? 0} size={64} stroke={6} label={summary.average === null ? 'No average yet' : `Average ${Math.round(summary.average)} percent`}>
+                  <span className="text-[13px] leading-none font-semibold text-foreground tabular">{summary.average === null ? '—' : `${Math.round(summary.average)}%`}</span>
+                </Ring>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium tracking-wide text-muted uppercase">Average score</p>
+                  <p className="mt-1 text-xs text-muted">{summary.scored > 0 ? `Across ${pluralize(summary.scored, 'scored attempt')}` : 'No scored attempts yet'}</p>
+                </div>
+              </Card>
+              <StatCard label="Highest score" value={summary.highest === null ? '—' : formatPercent(summary.highest)} hint={summary.highest === null ? 'Nothing scored yet' : 'Best marked attempt'} />
+              {passPercent > 0 && <StatCard label="Pass rate" value={summary.passRate === null ? '—' : `${summary.passRate}%`} hint={`${passPercent}% needed to pass`} tone="success" />}
+              <StatCard label="Needs marking" value={formatNumber(summary.awaiting)} hint={summary.awaiting > 0 ? 'Open an attempt to mark it' : 'Nothing waiting'} tone={summary.awaiting > 0 ? 'warning' : 'neutral'} />
+            </div>
+          )}
 
           <Tabs<Tab>
             className="no-print"
@@ -244,15 +252,15 @@ export function ExamResultsPage() {
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'students', label: 'Students', count: subs.length },
-              { value: 'questions', label: 'Questions', count: exam.questionCount },
+              { value: 'students', label: isSurvey ? 'Respondents' : 'Students', count: subs.length },
+              { value: 'questions', label: isSurvey ? 'Responses' : 'Questions', count: exam.questionCount },
             ]}
           />
 
           {tab === 'students' ? (
             <StudentsPanel exam={exam} subs={subs} access={accessLive.data} accessError={accessLive.error} onRetryAccess={accessLive.retry} now={now} />
           ) : (
-            <QuestionsTab state={bundleState} subs={subs} />
+            <QuestionsTab state={bundleState} subs={subs} survey={isSurvey} />
           )}
         </>
       )}

@@ -1,4 +1,4 @@
-import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signInAnonymously, signOut as fbSignOut, type User } from 'firebase/auth';
 import { onSnapshot, updateDoc } from 'firebase/firestore';
 import { create } from 'zustand';
 import type { UserRecord, UserSettings, Role } from '@shared/types';
@@ -7,7 +7,7 @@ import { ref } from '../data/paths';
 import { completeOnboarding, updateProfile } from '../data/onboarding';
 import { platformName, APP_VERSION } from '../platform';
 
-export type AuthStatus = 'loading' | 'signedOut' | 'needsOnboarding' | 'ready' | 'error';
+export type AuthStatus = 'loading' | 'signedOut' | 'needsOnboarding' | 'ready' | 'guest' | 'error';
 
 export interface OnboardingInput {
   role: Role;
@@ -22,6 +22,8 @@ interface AuthState {
   error: string | null;
   init: () => void;
   signOut: () => Promise<void>;
+  /** Signs in anonymously so a visitor can take a public exam without an account. */
+  signInAsGuest: () => Promise<void>;
   completeProfile: (input: OnboardingInput) => Promise<void>;
   patchSettings: (patch: Partial<UserSettings>) => Promise<void>;
   /** Edits the name / photo. Identity is server-owned, so this goes through the API. */
@@ -59,6 +61,11 @@ export const useAuth = create<AuthState>((set, get) => ({
       unsubscribeUser = null;
       if (!user) {
         set({ user: null, record: null, status: 'signedOut', error: null });
+        return;
+      }
+      // Anonymous guests have no profile document; they only take public exams.
+      if (user.isAnonymous) {
+        set({ user, record: null, status: 'guest', error: null });
         return;
       }
       set({ user, status: 'loading', error: null });
@@ -99,6 +106,10 @@ export const useAuth = create<AuthState>((set, get) => ({
     unsubscribeUser?.();
     unsubscribeUser = null;
     await fbSignOut(auth);
+  },
+
+  signInAsGuest: async () => {
+    await signInAnonymously(auth);
   },
 
   completeProfile: async (input) => {

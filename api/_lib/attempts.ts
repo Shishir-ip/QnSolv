@@ -123,6 +123,8 @@ export async function startAttempt(user: AuthedUser, examId: string, pledged: bo
   }
   const access = await examRef(examId).collection('access').doc(user.uid).get();
   if (!access.exists) throw new ApiError(403, 'not_assigned', 'You have not been added to this exam.');
+  // Guests have no profile — their display name was captured on the access grant at join time.
+  const guestName = user.anonymous ? ((access.data()?.name as string | undefined) ?? 'Guest') : null;
 
   const now = Date.now();
   const exception = await readException(examId, user.uid);
@@ -175,7 +177,7 @@ export async function startAttempt(user: AuthedUser, examId: string, pledged: bo
       ownerUid: exam.ownerUid,
       studentUid: user.uid,
       attempt,
-      student: { name: user.name, username: user.username ?? '', publicId: user.publicId ?? '', photoURL: user.photoURL ?? null, email: user.email },
+      student: { name: guestName ?? user.name, username: user.username ?? '', publicId: user.publicId ?? '', photoURL: user.photoURL ?? null, email: user.email },
       status: 'inProgress',
       startedAt: now,
       endsAt,
@@ -240,8 +242,9 @@ export async function finalizeAttempt(
     const answers = validAnswers(fresh.answers, questionIds);
     const late = fresh.endsAt !== null && now > fresh.endsAt + GRACE_MS;
     const submittedAt = late && fresh.endsAt !== null ? fresh.endsAt : now;
-    const grading = gradeExam(full.questions, full.keys, answers, examData.settings.negativeMarks);
-    if (grading.pending === 0 && examData.settings.passPercent > 0) {
+    const isSurvey = examData.kind === 'survey';
+    const grading = gradeExam(full.questions, full.keys, answers, examData.settings.negativeMarks, isSurvey);
+    if (!isSurvey && grading.pending === 0 && examData.settings.passPercent > 0) {
       grading.passed = grading.percent >= examData.settings.passPercent;
     }
     // An attempt that ran out of time without a single recorded answer counts as expired.
@@ -356,7 +359,7 @@ export async function reviewSubmission(user: AuthedUser, submissionId: string, r
     // ── grade ──
     const merged: Record<string, ReviewEntry> = { ...(fresh.review ?? {}), ...entries };
     const questionIds = new Set(full.questions.map((q) => q.id));
-    const base = fresh.grading ?? gradeExam(full.questions, full.keys, validAnswers(fresh.answers, questionIds), full.exam.settings.negativeMarks);
+    const base = fresh.grading ?? gradeExam(full.questions, full.keys, validAnswers(fresh.answers, questionIds), full.exam.settings.negativeMarks, full.exam.kind === 'survey');
     const grading = applyReview(base, full.questions, merged, full.exam.settings.passPercent);
     const status: Submission['status'] = grading.pending === 0 ? 'graded' : 'submitted';
     const wasGraded = fresh.status === 'graded';

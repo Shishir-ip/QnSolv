@@ -17,6 +17,8 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
+  // Pre-bundle pdfjs so the first AI Studio visit never triggers a mid-session dep reload.
+  optimizeDeps: { include: ['pdfjs-dist'] },
   server: {
     port: 5173,
     strictPort: true,

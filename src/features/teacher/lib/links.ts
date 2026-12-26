@@ -3,6 +3,7 @@ export const links = {
   home: '/teacher',
   exams: '/teacher/exams',
   newExam: '/teacher/exams/new',
+  aiStudio: '/teacher/ai-studio',
   bank: '/teacher/bank',
   students: '/teacher/students',
   analytics: '/teacher/analytics',

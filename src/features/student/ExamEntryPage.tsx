@@ -38,7 +38,7 @@ import { cn } from '@/lib/cn';
 import { isPermissionDenied, summarizeExam, type ExamSummary } from './examState';
 import { useSlow, useStudentSubmissions } from './hooks';
 import { cachedExamSettings, primeExamSettings } from './settingsCache';
-import { cameFrom, examPath, resultPath, studentHomePath, takeExamPath } from './paths';
+import { cameFrom, examPath, isGuestSession, resultPath, studentHomePath, takeExamPath } from './paths';
 import { showAnswersLabel, leaderboardLabel, visiblePercent } from './visibility';
 import { LoadFailed, OfflineBanner } from './common';
 import { ExamPasswordModal, type PasswordResult } from './PasswordModal';
@@ -297,7 +297,7 @@ export function ExamEntryPage() {
   if (entry.error) {
     return (
       <>
-        <PageHeader back={studentHomePath} title="Exam" />
+        <PageHeader back={isGuestSession() ? '/' : studentHomePath} title="Exam" />
         <LoadFailed title="Couldn't open this exam" message={entry.error} onRetry={() => void entry.refresh()} />
       </>
     );
@@ -306,7 +306,7 @@ export function ExamEntryPage() {
   if (!joined) {
     return (
       <>
-        <PageHeader back={studentHomePath} title={gone ? 'Exam unavailable' : 'Join exam'} />
+        <PageHeader back={isGuestSession() ? '/' : studentHomePath} title={gone ? 'Exam unavailable' : 'Join exam'} />
         <div className="mx-auto w-full max-w-xl">
           {entry.loading ? (
             <Skeleton className="h-64 w-full rounded-xl" />
@@ -332,7 +332,7 @@ export function ExamEntryPage() {
                   <Button size="lg" loading={joining} disabled={!online} onClick={() => void join()}>
                     <LogIn aria-hidden /> Join exam
                   </Button>
-                  <Link to={studentHomePath} className={buttonLinkClass('secondary', 'lg')}>
+                  <Link to={isGuestSession() ? '/' : studentHomePath} className={buttonLinkClass('secondary', 'lg')}>
                     Not now
                   </Link>
                 </div>
@@ -364,7 +364,7 @@ export function ExamEntryPage() {
 
   return (
     <>
-      <PageHeader back={studentHomePath} title={data.title} description={data.subject.trim() || undefined} />
+      <PageHeader back={isGuestSession() ? '/' : studentHomePath} title={data.title} description={data.subject.trim() || undefined} />
       {!online && <OfflineBanner text="You're offline — showing saved data." />}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">

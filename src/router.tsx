@@ -25,6 +25,7 @@ const ExamResultsPage = lazy(() => import('@/features/teacher/results/ExamResult
 const ReviewSubmissionPage = lazy(() => import('@/features/teacher/results/ReviewSubmissionPage').then((m) => ({ default: m.ReviewSubmissionPage })));
 const ExamLeaderboardPage = lazy(() => import('@/features/teacher/results/ExamLeaderboardPage').then((m) => ({ default: m.ExamLeaderboardPage })));
 const QuestionBankPage = lazy(() => import('@/features/teacher/bank/QuestionBankPage').then((m) => ({ default: m.QuestionBankPage })));
+const AiStudioPage = lazy(() => import('@/features/teacher/ai/AiStudioPage').then((m) => ({ default: m.AiStudioPage })));
 const StudentsPage = lazy(() => import('@/features/teacher/students/StudentsPage').then((m) => ({ default: m.StudentsPage })));
 const AnalyticsPage = lazy(() => import('@/features/teacher/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 
@@ -34,6 +35,7 @@ const ExamRunnerPage = lazy(() => import('@/features/student/ExamRunnerPage').th
 const ResultPage = lazy(() => import('@/features/student/ResultPage').then((m) => ({ default: m.ResultPage })));
 const HistoryPage = lazy(() => import('@/features/student/HistoryPage').then((m) => ({ default: m.HistoryPage })));
 const LeaderboardPage = lazy(() => import('@/features/student/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })));
+const GuestLeaderboardPage = lazy(() => import('@/features/student/GuestLeaderboardPage').then((m) => ({ default: m.GuestLeaderboardPage })));
 
 const NotificationsPage = lazy(() => import('@/features/common/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
 const ProfilePage = lazy(() => import('@/features/common/ProfilePage').then((m) => ({ default: m.ProfilePage })));
@@ -76,6 +78,19 @@ function RequireRole({ role }: { role: Role }) {
   return <Outlet />;
 }
 
+/** Guest exam pages: anonymous takers only. Signed-in users go to the student version. */
+function RequireGuest() {
+  const status = useAuth((s) => s.status);
+  const location = useLocation();
+  if (status === 'loading') return <PageLoader />;
+  if (status === 'guest') return <Outlet />;
+  if (status === 'ready') {
+    return <Navigate to={location.pathname.replace('/guest/exams/', '/student/exams/')} replace />;
+  }
+  const examId = location.pathname.split('/')[3] ?? '';
+  return <Navigate to={examId ? `/e/${examId}` : '/'} replace />;
+}
+
 function RequireAdmin() {
   const { me, isAdmin } = useSession();
   if (!me) return <PageLoader />;
@@ -102,9 +117,15 @@ export function AppRoutes() {
         <Route path="/download" element={<DownloadPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
 
-        {/* ───── share links ───── */}
-        <Route element={<RequireUser />}>
-          <Route path="/e/:examId" element={<JoinExamPage />} />
+        {/* ───── share links (public: guests join without an account) ───── */}
+        <Route path="/e/:examId" element={<JoinExamPage />} />
+
+        {/* ───── guest exam taking (anonymous, no app shell) ───── */}
+        <Route element={<RequireGuest />}>
+          <Route path="/guest/exams/:examId" element={<ExamEntryPage />} />
+          <Route path="/guest/exams/:examId/take/:submissionId" element={<ExamRunnerPage />} />
+          <Route path="/guest/exams/:examId/result/:submissionId" element={<ResultPage />} />
+          <Route path="/guest/exams/:examId/leaderboard" element={<GuestLeaderboardPage />} />
         </Route>
 
         {/* ───── timed exam (no navigation chrome) ───── */}
@@ -128,6 +149,7 @@ export function AppRoutes() {
               <Route path="/teacher/exams/:examId/results" element={<ExamResultsPage />} />
               <Route path="/teacher/exams/:examId/results/:submissionId" element={<ReviewSubmissionPage />} />
               <Route path="/teacher/exams/:examId/leaderboard" element={<ExamLeaderboardPage />} />
+              <Route path="/teacher/ai-studio" element={<AiStudioPage />} />
               <Route path="/teacher/bank" element={<QuestionBankPage />} />
               <Route path="/teacher/students" element={<StudentsPage />} />
               <Route path="/teacher/analytics" element={<AnalyticsPage />} />

@@ -26,6 +26,8 @@ export interface AnswerReviewProps {
    */
   onReview?: (entry: ReviewEntry) => void;
   disabled?: boolean;
+  /** Survey mode: responses only — no verdict badge, marks or correct-answer panel. */
+  survey?: boolean;
 }
 
 const label = (text: string, tone: 'muted' | 'ok' | 'bad') => (
@@ -85,7 +87,7 @@ function AnswerPhotos({ images, onOpen }: { images: string[]; onOpen: (images: s
  * Shows what the student answered next to the correct answer. In grading mode it
  * adds a marks input and comment box for hand-marked questions.
  */
-export function AnswerReview({ question: q, answerKey: key, answer, result, comment, onReview, disabled }: AnswerReviewProps) {
+export function AnswerReview({ question: q, answerKey: key, answer, result, comment, onReview, disabled, survey }: AnswerReviewProps) {
   const [awarded, setAwarded] = useState(String(result?.awarded ?? 0));
   const [note, setNote] = useState(comment ?? '');
   const [touched, setTouched] = useState(false);
@@ -120,7 +122,7 @@ export function AnswerReview({ question: q, answerKey: key, answer, result, comm
             : null
       : null;
 
-  const ring = shownVerdict === 'correct' ? 'border-success/50' : shownVerdict === 'wrong' ? 'border-danger/40' : shownVerdict === 'partial' ? 'border-warning/50' : 'border-line';
+  const ring = survey ? 'border-line' : shownVerdict === 'correct' ? 'border-success/50' : shownVerdict === 'wrong' ? 'border-danger/40' : shownVerdict === 'partial' ? 'border-warning/50' : 'border-line';
 
   return (
     <div className={cn('rounded-xl border bg-surface p-4 transition-colors duration-300 sm:p-5', ring)}>
@@ -131,26 +133,30 @@ export function AnswerReview({ question: q, answerKey: key, answer, result, comm
           <QuestionImages images={q.images} className="mt-3" />
           <QuestionMediaView media={q.media} className="mt-3" />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <VerdictBadge verdict={shownVerdict} />
-          {result && <AnimatedMarks awarded={result.awarded} max={result.max} className="text-base" />}
-        </div>
+        {!survey && (
+          <div className="flex shrink-0 items-center gap-2">
+            <VerdictBadge verdict={shownVerdict} />
+            {result && <AnimatedMarks awarded={result.awarded} max={result.max} className="text-base" />}
+          </div>
+        )}
       </header>
 
-      <div className={cn('mt-4 grid gap-4', grading ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1')}>
+      <div className={cn('mt-4 grid gap-4', grading && !survey ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1')}>
         {/* ── student's answer ── */}
         <section className="rounded-lg border border-line bg-surface-2/50 p-3.5">
           {label(grading ? 'Student answer' : 'Your answer', 'muted')}
           <AnswerBody question={q} answer={answer} onOpen={openLightbox} />
         </section>
 
-        {/* ── correct answer / model answer ── */}
-        <section className={cn('rounded-lg border p-3.5', key ? 'border-line bg-surface' : 'border-dashed')}>
-          {label(key ? 'Correct answer' : 'Answer not available', key ? 'ok' : 'muted')}
-          <CorrectBody question={q} answerKey={key} />
-          {key?.explanation && <p className="mt-2 border-t border-line pt-2 text-[13px] leading-6 text-muted rich-text">{key.explanation}</p>}
-          {!key && <p className="text-[13px] leading-6 text-muted">The teacher has not released answers for this exam yet.</p>}
-        </section>
+        {/* ── correct answer / model answer (hidden for surveys) ── */}
+        {!survey && (
+          <section className={cn('rounded-lg border p-3.5', key ? 'border-line bg-surface' : 'border-dashed')}>
+            {label(key ? 'Correct answer' : 'Answer not available', key ? 'ok' : 'muted')}
+            <CorrectBody question={q} answerKey={key} />
+            {key?.explanation && <p className="mt-2 border-t border-line pt-2 text-[13px] leading-6 text-muted rich-text">{key.explanation}</p>}
+            {!key && <p className="text-[13px] leading-6 text-muted">The teacher has not released answers for this exam yet.</p>}
+          </section>
+        )}
       </div>
 
       {grading && (

@@ -12,12 +12,13 @@ import {
   List,
   Loader2,
   Lock,
+  Maximize,
   RefreshCw,
   Send,
   Square,
   WifiOff,
 } from 'lucide-react';
-import type { Answer, Question } from '@shared/types';
+import type { Answer, AntiCheatSettings, Question } from '@shared/types';
 import type { FinishAttemptResponse } from '@shared/api-contract';
 import { isAnswered } from '@shared/questions';
 import { ApiError, apiPost } from '@/api/client';
@@ -32,9 +33,12 @@ import { Card } from '@/components/ui/Card';
 import { Drawer } from '@/components/ui/Overlay';
 import { PageLoader, Progress } from '@/components/ui/Navigation';
 import { AnswerInput, FlagButton, MarksTag, PassagePanel, QuestionImages, QuestionMediaView, RichText } from '@/components/exam';
-import { useDocumentTitle, useNow, useVisibilityChangeCount } from '@/lib/hooks';
+import { useDocumentTitle, useEvent, useNow, useVisibilityChangeCount } from '@/lib/hooks';
 import { formatClock, formatRelative, pluralize } from '@/lib/format';
 import { hapticError, hapticSelection, hapticSuccess, hapticTap } from '@/lib/haptics';
+import { setCaptureBlock } from '@/lib/captureBlock';
+import { FULLSCREEN_CHANGE_EVENTS, exitFullscreen, fullscreenElement, requestFullscreen } from '@/lib/fullscreen';
+import { isNative } from '@/platform';
 import { cn } from '@/lib/cn';
 import { useBackGuard, useBeforeUnload, useSubmission } from './hooks';
 import { AttemptSaver, mergeAnswers, writeVisibilityCount, type SaveSnapshot } from './runnerSaver';
@@ -68,7 +72,7 @@ export function ExamRunnerPage() {
   const reduceMotion = useAuth((s) => s.record?.settings.reduceMotion ?? false);
   const online = useNetwork((s) => s.online);
   const subLive = useSubmission(submissionId);
-  const [examData, setExamData] = useState<{ title: string; showQuestionMarks: boolean; confirmSubmit: boolean; questions: Question[] } | null>(null);
+  const [examData, setExamData] = useState<{ title: string; kind: 'exam' | 'survey'; showQuestionMarks: boolean; confirmSubmit: boolean; antiCheat: AntiCheatSettings | undefined; questions: Question[] } | null>(null);
   const [examError, setExamError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -82,11 +86,17 @@ export function ExamRunnerPage() {
     }
   });
 
+  const [fsWarning, setFsWarning] = useState(false);
+
   const saverRef = useRef<AttemptSaver | null>(null);
   const autoFinishingRef = useRef(false);
   const lastVisRef = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const hadFullscreenRef = useRef(false);
+  const copyToastShownRef = useRef(false);
+  const captureNoteShownRef = useRef(false);
 
-  useDocumentTitle(examData ? `${examData.title} — Exam` : 'Exam');
+  useDocumentTitle(examData ? `${examData.title} — ${examData.kind === 'survey' ? 'Survey' : 'Exam'}` : 'Exam');
 
   const loadExam = useCallback(async () => {
     if (!examId) return;
@@ -95,8 +105,10 @@ export function ExamRunnerPage() {
       const { exam, questions } = await loadStudentExam(examId);
       setExamData({
         title: exam.title,
+        kind: exam.kind ?? 'exam',
         showQuestionMarks: exam.settings.showQuestionMarks,
         confirmSubmit: exam.settings.confirmSubmit,
+        antiCheat: exam.settings.antiCheat,
         questions,
       });
     } catch (err) {
@@ -110,6 +122,8 @@ export function ExamRunnerPage() {
 
   const sub = subLive.data;
   const settings = cachedExamSettings(examId);
+  const antiCheat = examData?.antiCheat;
+  const isSurvey = examData?.kind === 'survey';
 
   if (!saverRef.current && submissionId && sub) {
     saverRef.current = new AttemptSaver(submissionId, sub.lastSavedAt !== null);
@@ -161,6 +175,10 @@ export function ExamRunnerPage() {
       if (autoFinishingRef.current || submitting || !sub) return;
       autoFinishingRef.current = true;
       setSubmitting(true);
+      // location.replace() below never unmounts React, so proctoring locks must be
+      // released here explicitly or they would leak into the next exam.
+      if (antiCheat?.fullscreen && fullscreenElement()) void exitFullscreen().catch(() => {});
+      if (antiCheat?.blockCapture) void setCaptureBlock(false);
       try {
         await saver?.flushAll(4000);
         await apiPost<FinishAttemptResponse>('/api/attempts/finish', { submissionId });
@@ -177,7 +195,7 @@ export function ExamRunnerPage() {
         toast.error(automatic ? 'Time is up — could not submit' : 'Could not submit exam', describeError(err));
       }
     },
-    [examId, saver, sub, submissionId, submitting],
+    [antiCheat?.blockCapture, antiCheat?.fullscreen, examId, saver, sub, submissionId, submitting],
   );
 
   useEffect(() => {
@@ -194,18 +212,93 @@ export function ExamRunnerPage() {
     void writeVisibilityCount(submissionId, sub.visibilityChanges + 1, sub.lastSavedAt !== null);
   }, [isOpen, sub, submissionId, visibilityChanges]);
 
+  /* ── Proctoring: fullscreen lock, copy/paste block, capture block ── */
+
+  const enterFullscreen = useEvent(() => {
+    const target = rootRef.current ?? document.documentElement;
+    void requestFullscreen(target).then(() => setFsWarning(false)).catch(() => setFsWarning(true));
+  });
+
+  const onFullscreenChange = useEvent(() => {
+    if (fullscreenElement()) {
+      hadFullscreenRef.current = true;
+      setFsWarning(false);
+      return;
+    }
+    // Ignore the exit we trigger ourselves when submitting.
+    if (!hadFullscreenRef.current || autoFinishingRef.current || submitting) return;
+    hadFullscreenRef.current = false;
+    setFsWarning(true);
+    // Leaving fullscreen is a focus loss, recorded exactly like a tab switch.
+    const s = subLive.data;
+    if (s) void writeVisibilityCount(submissionId, s.visibilityChanges + 1, s.lastSavedAt !== null);
+  });
+
+  useEffect(() => {
+    if (!antiCheat?.fullscreen || !isOpen) return;
+    // Browsers require a user gesture for fullscreen; if the automatic request is
+    // denied the banner below offers a manual button (which is a gesture).
+    enterFullscreen();
+    for (const ev of FULLSCREEN_CHANGE_EVENTS) document.addEventListener(ev, onFullscreenChange);
+    return () => {
+      for (const ev of FULLSCREEN_CHANGE_EVENTS) document.removeEventListener(ev, onFullscreenChange);
+      if (fullscreenElement()) void exitFullscreen().catch(() => {});
+    };
+  }, [antiCheat?.fullscreen, isOpen, enterFullscreen, onFullscreenChange]);
+
+  useEffect(() => {
+    if (!antiCheat?.blockCopyPaste || !isOpen) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const block = (e: Event) => {
+      e.preventDefault();
+      if (!copyToastShownRef.current) {
+        copyToastShownRef.current = true;
+        toast.info('Copy, paste and right-click are disabled during this exam.');
+      }
+    };
+    const events = ['copy', 'cut', 'paste', 'contextmenu', 'dragstart'] as const;
+    for (const ev of events) root.addEventListener(ev, block);
+    return () => {
+      for (const ev of events) root.removeEventListener(ev, block);
+    };
+    // examData: the root element only exists once the main view has rendered.
+  }, [antiCheat?.blockCopyPaste, isOpen, examData]);
+
+  useEffect(() => {
+    if (!antiCheat?.blockCapture || !isOpen) return;
+    void setCaptureBlock(true);
+    if (!isNative && !captureNoteShownRef.current) {
+      captureNoteShownRef.current = true;
+      toast.info('Capture protection is active in the Android app.', 'Browsers cannot fully block screenshots — avoid capturing this exam.');
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen') toast.warning('Screenshots are not allowed during this exam.');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      void setCaptureBlock(false);
+    };
+  }, [antiCheat?.blockCapture, isOpen]);
+
   const requestSubmit = useCallback(async () => {
     if (!isOpen || submitting) return;
     const total = totalQuestions(screens);
     const done = countAnswered(screens, answers);
     const missing = total - done;
     if (examData?.confirmSubmit !== false) {
+      const survey = examData?.kind === 'survey';
       const ok = await confirm({
-        title: missing > 0 ? `Submit with ${pluralize(missing, 'unanswered question')}?` : 'Submit your exam?',
+        title: missing > 0
+          ? `Submit with ${pluralize(missing, 'unanswered question')}?`
+          : survey ? 'Submit your responses?' : 'Submit your exam?',
         description:
           missing > 0
             ? 'Once submitted, you cannot change your answers.'
-            : 'All questions are answered. You cannot edit your answers after submitting.',
+            : survey
+              ? 'All questions are answered. You cannot edit your responses after submitting.'
+              : 'All questions are answered. You cannot edit your answers after submitting.',
         confirmLabel: 'Submit now',
         cancelLabel: 'Keep reviewing',
         icon: Send,
@@ -213,7 +306,7 @@ export function ExamRunnerPage() {
       if (!ok) return;
     }
     await finish(false);
-  }, [answers, examData?.confirmSubmit, finish, isOpen, screens, submitting]);
+  }, [answers, examData?.confirmSubmit, examData?.kind, finish, isOpen, screens, submitting]);
 
   const leave = useBackGuard(() => {
     if (!isOpen) {
@@ -410,7 +503,7 @@ export function ExamRunnerPage() {
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-warning" /> Flagged</span>
       </div>
       <Button variant="primary" className="w-full" loading={submitting} disabled={!isOpen} onClick={() => void requestSubmit()}>
-        <Send aria-hidden /> Submit exam
+        <Send aria-hidden /> {isSurvey ? 'Submit responses' : 'Submit exam'}
       </Button>
     </div>
   );
@@ -444,7 +537,7 @@ export function ExamRunnerPage() {
                 <span className="inline-flex h-7 items-center rounded-md bg-ink px-2.5 text-xs font-semibold text-ink-foreground">
                   Q{numberLabel}
                 </span>
-                {examData.showQuestionMarks && <MarksTag marks={q.marks} show negative={q.negativeMarks ?? settings?.negativeMarks} />}
+                {!isSurvey && examData.showQuestionMarks && <MarksTag marks={q.marks} show negative={q.negativeMarks ?? settings?.negativeMarks} />}
                 {q.required && <Badge tone="neutral">Required</Badge>}
               </div>
               <div className="flex items-center gap-2">
@@ -480,7 +573,7 @@ export function ExamRunnerPage() {
   );
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div ref={rootRef} className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur safe-top">
         <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-3 px-4">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -532,6 +625,17 @@ export function ExamRunnerPage() {
         </div>
         <Progress value={progressPct} size="sm" className="rounded-none" />
       </header>
+
+      {antiCheat?.fullscreen && fsWarning && isOpen && (
+        <div role="alert" className="border-b border-warning/40 bg-warning-soft px-4 py-2.5">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-warning sm:text-sm">Fullscreen is required for this exam — leaving it is recorded.</p>
+            <Button size="sm" variant="primary" onClick={enterFullscreen}>
+              <Maximize aria-hidden /> Enter fullscreen
+            </Button>
+          </div>
+        </div>
+      )}
 
       {!online && <OfflineBanner text={`You're offline. Answers are kept on this device${saveSnap.pending ? ` (${saveSnap.pending} waiting to sync)` : ''} and will upload when you reconnect.`} />}
 
@@ -606,7 +710,7 @@ export function ExamRunnerPage() {
                   </Button>
                 ) : (
                   <Button variant="primary" size="lg" loading={submitting} disabled={!isOpen} onClick={() => void requestSubmit()}>
-                    <Send aria-hidden /> Submit exam
+                    <Send aria-hidden /> {isSurvey ? 'Submit responses' : 'Submit exam'}
                   </Button>
                 )}
               </div>
@@ -615,7 +719,7 @@ export function ExamRunnerPage() {
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-muted">{answeredQ} of {totalQ} answered · scroll to review every question</span>
               <Button variant="primary" size="lg" loading={submitting} disabled={!isOpen} onClick={() => void requestSubmit()}>
-                <Send aria-hidden /> Submit exam
+                <Send aria-hidden /> {isSurvey ? 'Submit responses' : 'Submit exam'}
               </Button>
             </div>
           )}

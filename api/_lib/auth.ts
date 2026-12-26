@@ -16,6 +16,8 @@ export interface AuthedUser {
   publicId: string | null;
   photoURL: string | null;
   isAdmin: boolean;
+  /** True for Firebase anonymous sessions (guests taking a public exam). */
+  anonymous: boolean;
   /** The private record as stored, or null before onboarding. */
   record: UserRecord | null;
 }
@@ -62,6 +64,7 @@ export async function authenticate(req: ApiRequest): Promise<AuthedUser> {
     // Ownership is proved by a verified sign-in to the configured address; a password account
     // must click the verification link before it counts, so nobody can claim it by typing it in.
     isAdmin: adminEmail.length > 0 && email !== null && email.toLowerCase() === adminEmail && decoded.email_verified === true,
+    anonymous: decoded.firebase?.sign_in_provider === 'anonymous',
     record: snap.exists ? (snap.data() as UserRecord) : null,
   };
 }
@@ -81,6 +84,17 @@ export function requireStudent(user: AuthedUser): AuthedUser {
   requireOnboarded(user);
   if (user.role !== 'student') throw new ApiError(403, 'not_a_student', 'Only student accounts can do that.');
   return user;
+}
+
+/** A guest session: Firebase anonymous auth, no profile. Only public-exam routes accept it. */
+export function requireGuest(user: AuthedUser): AuthedUser {
+  if (!user.anonymous) throw new ApiError(403, 'not_a_guest', 'This endpoint is for guests without an account.');
+  return user;
+}
+
+/** Exam taking is open to onboarded students and to anonymous guests with a guest access grant. */
+export function requireStudentOrGuest(user: AuthedUser): AuthedUser {
+  return user.anonymous ? user : requireStudent(user);
 }
 
 export function requireAdmin(user: AuthedUser): AuthedUser {

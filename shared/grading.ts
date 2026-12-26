@@ -1,5 +1,5 @@
 import type { Answer, AnswerKey, GradingSummary, Question, QuestionResult, Verdict, ReviewEntry } from './types.js';
-import { countBlanks, normalizeText, parseNumber } from './questions.js';
+import { countBlanks, isAnswered, normalizeText, parseNumber } from './questions.js';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -161,6 +161,7 @@ export function gradeExam(
   keys: Record<string, AnswerKey>,
   answers: Record<string, Answer>,
   negativeDefault = 0,
+  survey = false,
 ): GradingSummary {
   const perQuestion: Record<string, QuestionResult> = {};
   let obtained = 0;
@@ -173,7 +174,13 @@ export function gradeExam(
 
   for (const q of questions) {
     if (q.type === 'passage') continue;
-    const r = gradeQuestion(q, keys[q.id], answers[q.id], negativeDefault);
+    // Surveys collect responses, not marks: each answered question counts as one
+    // "response point" so the percent reads as a completion rate. No pass/fail.
+    const r: QuestionResult = survey
+      ? isAnswered(q, answers[q.id])
+        ? { awarded: 1, max: 1, verdict: 'correct' }
+        : { awarded: 0, max: 1, verdict: 'unanswered' }
+      : gradeQuestion(q, keys[q.id], answers[q.id], negativeDefault);
     perQuestion[q.id] = r;
     obtained += r.awarded;
     total += r.max;

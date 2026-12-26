@@ -36,6 +36,8 @@ interface QuestionEditorProps {
   keys: Record<string, AnswerKey>;
   defaultNegative: number;
   disabled?: boolean;
+  /** Survey mode: no marks or answer key needed. */
+  hideKey?: boolean;
   onChange: (next: Question) => void;
   onKeyChange: (questionId: string, key: AnswerKey) => void;
   onMove: (delta: -1 | 1) => void;
@@ -58,6 +60,7 @@ export function QuestionEditor({
   keys,
   defaultNegative,
   disabled,
+  hideKey = false,
   onChange,
   onKeyChange,
   onMove,
@@ -70,9 +73,10 @@ export function QuestionEditor({
   onMoveChild,
 }: QuestionEditorProps) {
   const [addChildType, setAddChildType] = useState<QuestionType>('mcq');
+  const keyReady = (x: Question, k?: AnswerKey) => hideKey || hasCompleteKey(x, k ?? createAnswerKey(x.type));
   const complete = isQuestionComplete(q) && (q.type === 'passage'
-    ? childQuestions.length > 0 && childQuestions.every((c) => isQuestionComplete(c) && hasCompleteKey(c, keys[c.id] ?? createAnswerKey(c.type)))
-    : hasCompleteKey(q, answerKey ?? createAnswerKey(q.type)));
+    ? childQuestions.length > 0 && childQuestions.every((c) => isQuestionComplete(c) && keyReady(c, keys[c.id]))
+    : keyReady(q, answerKey));
 
   const updateOption = (optIndex: number, patch: Partial<QuestionOption>) => {
     if (q.type !== 'mcq' && q.type !== 'multi') return;
@@ -155,7 +159,7 @@ export function QuestionEditor({
 
       <div className="space-y-5 p-4 sm:p-5">
         {/* Statement + Marks row */}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_200px]">
+        <div className={hideKey ? 'grid gap-4' : 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_200px]'}>
           <Field
             label={q.type === 'fill' ? 'Statement (use ___ for each blank)' : 'Question statement'}
             hint={q.type === 'fill' ? `${blanks} ${blanks === 1 ? 'blank' : 'blanks'} detected. Supports **bold**, *italic*, \`code\`.` : 'Supports **bold**, *italic*, `code` and line breaks.'}
@@ -170,6 +174,7 @@ export function QuestionEditor({
             />
           </Field>
 
+          {!hideKey && (
           <div className="space-y-3">
             <Field label="Marks" required>
               <NumberInput
@@ -199,6 +204,7 @@ export function QuestionEditor({
               </Field>
             )}
           </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -594,6 +600,7 @@ export function QuestionEditor({
                         keys={keys}
                         defaultNegative={defaultNegative}
                         disabled={disabled}
+                        hideKey={hideKey}
                         onChange={(next) => onChangeChild?.(next)}
                         onKeyChange={onKeyChange}
                         onMove={(d) => onMoveChild?.(q.id, ci, d)}
@@ -608,8 +615,8 @@ export function QuestionEditor({
           </div>
         )}
 
-        {/* Answer key (non-passage) */}
-        {q.type !== 'passage' && (
+        {/* Answer key (non-passage, exams only — surveys collect responses, not marks) */}
+        {q.type !== 'passage' && !hideKey && (
           <div className="border-t border-line pt-4">
             <div className="mb-3 flex items-center gap-2">
               <ImageIcon className="size-4 text-muted" aria-hidden />

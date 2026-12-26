@@ -10,6 +10,10 @@ import type { ApiHandler, ApiRequest, ApiResponse } from './_lib/types.js';
 import h_account_delete from './_routes/account/delete.js';
 import h_account_onboard from './_routes/account/onboard.js';
 import h_account_profile from './_routes/account/profile.js';
+import h_ai_chat from './_routes/ai/chat.js';
+import h_ai_models from './_routes/ai/models.js';
+import h_ai_provider from './_routes/ai/provider.js';
+import h_ai_providers from './_routes/ai/providers.js';
 import h_admin_broadcast from './_routes/admin/broadcast.js';
 import h_admin_exam_action from './_routes/admin/exam-action.js';
 import h_admin_exams from './_routes/admin/exams.js';
@@ -32,6 +36,8 @@ import h_exams_remind from './_routes/exams/remind.js';
 import h_exams_sync from './_routes/exams/sync.js';
 import h_exams_unassign from './_routes/exams/unassign.js';
 import h_grading_review from './_routes/grading/review.js';
+import h_link_guest_join from './_routes/link/guest-join.js';
+import h_link_info from './_routes/link/info.js';
 import h_link_join from './_routes/link/join.js';
 import h_me from './_routes/me.js';
 import h_media_finalize from './_routes/media/finalize.js';
@@ -45,6 +51,10 @@ const routes: Record<string, ApiHandler> = {
   '/api/account/delete': h_account_delete,
   '/api/account/onboard': h_account_onboard,
   '/api/account/profile': h_account_profile,
+  '/api/ai/chat': h_ai_chat,
+  '/api/ai/models': h_ai_models,
+  '/api/ai/provider': h_ai_provider,
+  '/api/ai/providers': h_ai_providers,
   '/api/admin/broadcast': h_admin_broadcast,
   '/api/admin/exam-action': h_admin_exam_action,
   '/api/admin/exams': h_admin_exams,
@@ -67,6 +77,8 @@ const routes: Record<string, ApiHandler> = {
   '/api/exams/sync': h_exams_sync,
   '/api/exams/unassign': h_exams_unassign,
   '/api/grading/review': h_grading_review,
+  '/api/link/guest-join': h_link_guest_join,
+  '/api/link/info': h_link_info,
   '/api/link/join': h_link_join,
   '/api/me': h_me,
   '/api/media/finalize': h_media_finalize,

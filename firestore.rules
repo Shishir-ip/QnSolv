@@ -137,6 +137,12 @@ service cloud.firestore {
         allow read: if isSelf(userId);
         allow write: if false;
       }
+
+      // AI provider credentials for the question studio. Server-only: API keys
+      // never reach any client — all access goes through /api/ai/* routes.
+      match /aiProviders/{doc} {
+        allow read, write: if false;
+      }
     }
 
     /* ───────────── public identity, username & id claims ───────────── */

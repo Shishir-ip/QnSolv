@@ -8,7 +8,7 @@
  * Client usage:  `apiPost<PublishResponse>('/api/exams/publish', { examId })`
  */
 
-import type { ExamException, GradingSummary, QuestionMedia, Role, SubmissionStatus, UserRecord } from './types.js';
+import type { AnswerKey, ExamException, GradingSummary, Question, QuestionMedia, Role, SubmissionStatus, UserRecord } from './types.js';
 
 /* ───────────── account ───────────── */
 
@@ -105,6 +105,22 @@ export interface RemindResponse {
 export interface LinkJoinResponse {
   ok: true;
   examId: string;
+}
+
+/** A guest (anonymous session) joined a public exam without an account. */
+export interface GuestJoinResponse {
+  ok: true;
+  examId: string;
+}
+
+/** Public facts about a share link, so the guest join form can render before sign-in. */
+export interface LinkInfoResponse {
+  title: string;
+  published: boolean;
+  publicAccess: boolean;
+  requirePassword: boolean;
+  guestFields: { class: boolean; studentId: boolean; extra: boolean };
+  kind: 'exam' | 'survey';
 }
 
 export interface StartAttemptResponse {
@@ -319,3 +335,42 @@ export interface MediaPrepareResponse {
 }
 
 export type MediaFinalizeResponse = QuestionMedia;
+
+/* ───────────── AI question studio ───────────── */
+
+/** Masked AI provider row — the real API key never leaves the server. */
+export interface AiProviderRow {
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  keyLast4: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AiProvidersResponse {
+  providers: AiProviderRow[];
+}
+
+export interface AiProviderMutationResponse {
+  ok: true;
+  providers: AiProviderRow[];
+}
+
+export interface AiModelsResponse {
+  models: string[];
+}
+
+/** A generated question together with its answer key, ready for review and saveQuestions(). */
+export interface AiDraft {
+  question: Question;
+  key: AnswerKey;
+}
+
+export interface AiChatResponse {
+  reply: string;
+  questions: AiDraft[];
+  /** Model items that failed validation and were discarded. */
+  dropped: number;
+}

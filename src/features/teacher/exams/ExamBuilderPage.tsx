@@ -7,6 +7,7 @@ import {
   BookmarkPlus,
   Check,
   CheckCircle2,
+  ClipboardList,
   ClipboardPaste,
   Eye,
   FileText,
@@ -18,6 +19,7 @@ import {
   Save,
   Settings2,
   Share2,
+  ShieldCheck,
   Trash2,
   UserMinus,
   Users,
@@ -83,6 +85,7 @@ export function ExamBuilderPage() {
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [coverImage, setCoverImage] = useState<string | null>(null);
+  const [kind, setKind] = useState<'exam' | 'survey'>('exam');
   const [status, setStatus] = useState<'draft' | 'published' | 'archived'>('draft');
   const [settings, setSettings] = useState<ExamSettings>({
     durationSec: null,
@@ -142,6 +145,7 @@ export function ExamBuilderPage() {
       setSubject(bundle.exam.subject);
       setDescription(bundle.exam.description);
       setCoverImage(bundle.exam.coverImage);
+      setKind(bundle.exam.kind ?? 'exam');
       setStatus(bundle.exam.status);
       setSettings(bundle.exam.settings);
       setQuestions(sortQuestions(bundle.questions));
@@ -169,11 +173,11 @@ export function ExamBuilderPage() {
     if (examId) return examId;
     if (!uid) throw new Error('Not signed in');
     const id = await createExam(uid, title.trim() || 'Untitled exam');
-    const patch: ExamPatch = { subject, description, coverImage, settings };
+    const patch: ExamPatch = { subject, description, coverImage, settings, kind };
     await updateExam(id, patch);
     navigate(`/teacher/exams/${id}/edit`, { replace: true });
     return id;
-  }, [coverImage, description, examId, navigate, settings, subject, title, uid]);
+  }, [coverImage, description, examId, kind, navigate, settings, subject, title, uid]);
 
   const buildMetaPatch = useCallback(
     (): ExamPatch => ({
@@ -182,8 +186,9 @@ export function ExamBuilderPage() {
       description: description.trim(),
       coverImage,
       settings,
+      kind,
     }),
-    [coverImage, description, settings, subject, title],
+    [coverImage, description, kind, settings, subject, title],
   );
 
   // Debounced autosave for details & settings on an existing exam.
@@ -271,21 +276,23 @@ export function ExamBuilderPage() {
 
   const incompleteList = useMemo(() => {
     const out: Array<{ id: string; label: string }> = [];
+    // Surveys collect responses, not marks — no answer key is required.
+    const needsKey = kind !== 'survey';
+    const missing = (q: Question) =>
+      !isQuestionComplete(q) || (needsKey && !hasCompleteKey(q, keys[q.id] ?? createAnswerKey(q.type)));
     topLevel.forEach((q, idx) => {
       if (q.type === 'passage') {
         const kids = childrenOf(q.id);
         if (kids.length === 0) out.push({ id: q.id, label: `Q${idx + 1} (passage has no sub-questions)` });
         kids.forEach((c, ci) => {
-          if (!isQuestionComplete(c) || !hasCompleteKey(c, keys[c.id] ?? createAnswerKey(c.type))) {
-            out.push({ id: c.id, label: `Q${idx + 1}.${ci + 1} incomplete` });
-          }
+          if (missing(c)) out.push({ id: c.id, label: `Q${idx + 1}.${ci + 1} incomplete` });
         });
-      } else if (!isQuestionComplete(q) || !hasCompleteKey(q, keys[q.id] ?? createAnswerKey(q.type))) {
+      } else if (missing(q)) {
         out.push({ id: q.id, label: `Q${idx + 1} (${typeLabel(q)})` });
       }
     });
     return out;
-  }, [childrenOf, keys, topLevel]);
+  }, [childrenOf, keys, kind, topLevel]);
 
   const highlightIds = useMemo(() => new Set(alert?.questionIds ?? []), [alert]);
 
@@ -330,7 +337,12 @@ export function ExamBuilderPage() {
       }
       if (incompleteList.length > 0) {
         setAlert({
-          messages: ['These questions are missing text, options or answer keys — complete them to continue:', ...incompleteList.map((i) => i.label)],
+          messages: [
+            kind === 'survey'
+              ? 'These questions are missing text or options — complete them to continue:'
+              : 'These questions are missing text, options or answer keys — complete them to continue:',
+            ...incompleteList.map((i) => i.label),
+          ],
           questionIds: incompleteList.map((i) => questions.find((x) => x.id === i.id)?.parentId ?? i.id),
         });
         scrollToQuestion(incompleteList[0]!.id);
@@ -747,6 +759,51 @@ export function ExamBuilderPage() {
             </Field>
           </div>
 
+          <Field label="What are you creating?" hint="Exams are graded and scored. Surveys collect ungraded responses (polls, feedback).">
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Exam or survey">
+              {(
+                [
+                  { value: 'exam', icon: ListChecks, title: 'Exam / test', desc: 'Graded questions, marks, pass %, leaderboard.' },
+                  { value: 'survey', icon: ClipboardList, title: 'Survey / poll', desc: 'Ungraded responses. No right or wrong answers.' },
+                ] as const
+              ).map((opt) => {
+                const active = kind === opt.value;
+                const Icon = opt.icon;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => {
+                      if (kind === opt.value) return;
+                      setKind(opt.value);
+                      // Surveys are ungraded: switch off scoring-only options so nothing confusing remains.
+                      if (opt.value === 'survey') {
+                        patchSettings({ showAnswers: 'never', leaderboard: 'off', passPercent: 0, negativeMarks: 0, showScore: false, integrityPledge: false });
+                      } else {
+                        patchSettings({ showAnswers: 'afterFinish', showScore: true });
+                      }
+                      setDirty(true);
+                    }}
+                    className={cn(
+                      'flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors',
+                      active ? 'border-foreground bg-surface-2' : 'border-line hover:border-line-strong',
+                    )}
+                  >
+                    <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', active ? 'bg-foreground text-background' : 'bg-surface-2 text-muted')}>
+                      <Icon className="size-4.5" aria-hidden />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold text-foreground">{opt.title}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-muted">{opt.desc}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Field>
+
           <Field label="Description" hint="Optional context shown before students start. Supports **bold**, *italic*.">
             <Textarea
               rows={4}
@@ -818,9 +875,11 @@ export function ExamBuilderPage() {
               {topLevel.length > 0 && (
                 <div className="max-h-72 space-y-1 overflow-y-auto border-t border-line pt-3">
                   {topLevel.map((q, i) => {
+                    const qReady = (x: Question) =>
+                      isQuestionComplete(x) && (kind === 'survey' || hasCompleteKey(x, keys[x.id] ?? createAnswerKey(x.type)));
                     const ready = q.type === 'passage'
-                      ? childrenOf(q.id).length > 0 && childrenOf(q.id).every((c) => isQuestionComplete(c) && hasCompleteKey(c, keys[c.id] ?? createAnswerKey(c.type)))
-                      : isQuestionComplete(q) && hasCompleteKey(q, keys[q.id] ?? createAnswerKey(q.type));
+                      ? childrenOf(q.id).length > 0 && childrenOf(q.id).every(qReady)
+                      : qReady(q);
                     return (
                       <button
                         key={q.id}
@@ -890,6 +949,7 @@ export function ExamBuilderPage() {
                       childQuestions={q.type === 'passage' ? childrenOf(q.id) : undefined}
                       keys={keys}
                       defaultNegative={settings.negativeMarks}
+                      hideKey={kind === 'survey'}
                       onChange={updateQuestion}
                       onKeyChange={updateKey}
                       onMove={(d) => moveTopLevel(idx, d)}
@@ -1046,6 +1106,49 @@ export function ExamBuilderPage() {
               <Textarea rows={3} value={settings.instructions} onChange={(e) => patchSettings({ instructions: e.target.value })} placeholder="Calculator allowed, show working on written questions…" maxLength={LIMITS.maxInstructionsLength} />
             </Field>
           </Card>
+
+          {/* ───── Guest access (no account needed) ───── */}
+          <Card className="space-y-4 p-5 lg:col-span-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <Globe className="size-4" aria-hidden /> Open to guests (no sign-in)
+              </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Anyone with the link can take this {kind === 'survey' ? 'survey' : 'exam'} without an account. They type their name first; you can also ask for class, ID or a note.
+              </p>
+            </div>
+            <Switch
+              checked={settings.publicAccess === true}
+              onChange={(v) => patchSettings({ publicAccess: v, linkSharing: v ? true : settings.linkSharing })}
+              label="Allow guests to join with the link"
+              description="Guests appear in your results with the name they typed. The link password (above) still applies if set."
+            />
+            {settings.publicAccess === true && (
+              <div className="space-y-2.5 border-t border-line pt-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">Ask guests for (name is always required)</p>
+                <Switch checked={settings.guestFields?.class === true} onChange={(v) => patchSettings({ guestFields: { class: v, studentId: settings.guestFields?.studentId === true, extra: settings.guestFields?.extra === true } })} label="Class / section" />
+                <Switch checked={settings.guestFields?.studentId === true} onChange={(v) => patchSettings({ guestFields: { class: settings.guestFields?.class === true, studentId: v, extra: settings.guestFields?.extra === true } })} label="Student ID / roll number" />
+                <Switch checked={settings.guestFields?.extra === true} onChange={(v) => patchSettings({ guestFields: { class: settings.guestFields?.class === true, studentId: settings.guestFields?.studentId === true, extra: v } })} label="An extra note (e.g. email or phone)" />
+              </div>
+            )}
+          </Card>
+
+          {/* ───── Anti-cheat / proctoring ───── */}
+          {kind === 'exam' && (
+            <Card className="space-y-4 p-5 lg:col-span-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <ShieldCheck className="size-4" aria-hidden /> Anti-cheat & proctoring
+                </h2>
+                <p className="mt-0.5 text-xs text-muted">Extra deterrents while a student is answering. Tab-switch tracking is always on.</p>
+              </div>
+              <div className="space-y-3">
+                <Switch checked={settings.antiCheat?.fullscreen === true} onChange={(v) => patchSettings({ antiCheat: { fullscreen: v, blockCopyPaste: settings.antiCheat?.blockCopyPaste === true, blockCapture: settings.antiCheat?.blockCapture === true } })} label="Require fullscreen" description="Leaving fullscreen is recorded as a focus loss and the student is asked to return." />
+                <Switch checked={settings.antiCheat?.blockCopyPaste === true} onChange={(v) => patchSettings({ antiCheat: { fullscreen: settings.antiCheat?.fullscreen === true, blockCopyPaste: v, blockCapture: settings.antiCheat?.blockCapture === true } })} label="Block copy / paste / right-click" description="Stops copying question text or pasting answers inside the exam." />
+                <Switch checked={settings.antiCheat?.blockCapture === true} onChange={(v) => patchSettings({ antiCheat: { fullscreen: settings.antiCheat?.fullscreen === true, blockCopyPaste: settings.antiCheat?.blockCopyPaste === true, blockCapture: v } })} label="Block screen capture" description="Blocks screenshots/recording in the Android app. On the web this is a best-effort deterrent only — browsers cannot fully prevent capture." />
+              </div>
+            </Card>
+          )}
 
           {/* ───── Assign students (same flow as the Share page) ───── */}
           <Card className="space-y-4 p-5 lg:col-span-2">

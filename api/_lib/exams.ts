@@ -1,5 +1,5 @@
 import { FieldValue, type DocumentSnapshot } from 'firebase-admin/firestore';
-import type { Exam, ExamAccess, ExamException, ExamSettings, InboxEntry, LatestAttempt, Question, AnswerKey } from '../../shared/types.js';
+import type { Exam, ExamAccess, ExamException, ExamSettings, GuestInfo, InboxEntry, LatestAttempt, Question, AnswerKey } from '../../shared/types.js';
 import {
   flattenForAttempt,
   hasCompleteKey,
@@ -60,6 +60,8 @@ export function examProblems(full: FullExam): string[] {
   const { exam, questions, keys } = full;
   const problems: string[] = [];
   const settings = exam.settings as ExamSettings;
+  // Surveys collect ungraded responses, so they never need an answer key.
+  const isSurvey = exam.kind === 'survey';
 
   if (!examSettingsSchema.safeParse(settings).success) {
     problems.push('Some exam settings are invalid. Open the settings panel and check the values.');
@@ -89,7 +91,7 @@ export function examProblems(full: FullExam): string[] {
       return;
     }
     if (!isQuestionComplete(q)) problems.push(`Question ${n} (${label}) is missing its text or options.`);
-    if (q.type !== 'passage' && !hasCompleteKey(q, keys[q.id])) problems.push(`Question ${n}: set the correct answer.`);
+    if (!isSurvey && q.type !== 'passage' && !hasCompleteKey(q, keys[q.id])) problems.push(`Question ${n}: set the correct answer.`);
     if (q.type === 'passage' && q.children.length === 0) problems.push(`Question ${n}: the passage has no sub-questions.`);
     if (q.parentId !== null) {
       const parent = questions.find((p) => p.id === q.parentId);
@@ -141,7 +143,8 @@ export async function listAccess(examId: string): Promise<ExamAccess[]> {
 
 /** Rewrites every assigned student's copy of the exam so their lists show the latest version. */
 export async function refreshInbox(full: FullExam): Promise<number> {
-  const access = await listAccess(full.exam.id);
+  // Guests have no profile or inbox — their copy lives on the access doc only.
+  const access = (await listAccess(full.exam.id)).filter((a) => a.via !== 'guest');
   if (access.length === 0) return 0;
   const snapshot = await inboxSnapshot(full);
   for (let i = 0; i < access.length; i += 400) {
@@ -191,16 +194,19 @@ export async function resolveStudents(uids: string[]): Promise<Map<string, Stude
 
 /**
  * Grants access, writes each student's inbox copy, adds the students to the teacher's
- * roster and returns the uids that did not have access before.
+ * roster and returns the uids that did not have access before. Guests (via 'guest') only
+ * get the access doc — they have no profile, inbox or roster entry.
  */
 export async function grantAccess(
   full: FullExam,
   students: Map<string, StudentIdentity>,
   teacher: { uid: string },
-  via: 'assign' | 'link',
+  via: 'assign' | 'link' | 'guest',
+  guest?: GuestInfo,
 ): Promise<string[]> {
   if (students.size === 0) return [];
   const exam = full.exam;
+  // Guests get an inbox copy too, so the entry/result pages work without an account.
   const snapshot = await inboxSnapshot(full);
   const already = new Set((await listAccess(exam.id)).map((a) => a.uid));
   const newly: string[] = [];
@@ -219,9 +225,10 @@ export async function grantAccess(
         photoURL: s.photoURL,
         email: s.email,
         via,
+        ...(via === 'guest' ? { guest: guest ?? { class: '', studentId: '', extra: '' } } : {}),
         at: already.has(s.uid) ? FieldValue.delete() : now,
       });
-      batch.set(adminDb.doc(`users/${s.uid}/inbox/${exam.id}`), { ...snapshot, via, assignedAt: now }, { merge: true });
+      if (snapshot) batch.set(adminDb.doc(`users/${s.uid}/inbox/${exam.id}`), { ...snapshot, via, assignedAt: now }, { merge: true });
       if (via === 'assign') {
         batch.set(
           adminDb.doc(`users/${teacher.uid}/students/${s.uid}`),

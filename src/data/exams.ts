@@ -39,6 +39,7 @@ export interface ExamPatch {
   coverImage?: string | null;
   settings?: Partial<Exam['settings']>;
   status?: Exam['status'];
+  kind?: Exam['kind'];
   publishedAt?: number | null;
 }
 
