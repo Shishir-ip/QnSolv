@@ -30,9 +30,9 @@ QnSolv is a production web + Android exam platform (`com.qnsolv.app`, live at `h
 - **Verified & shipped (2026-12-26)**: typecheck 0 errors; build + prerender clean; signed APK `release/QnSolv-v1.4.2.apk` (versionCode 20, CN=QnSolv, SHA-256 `436FDF39CC7C14634A008047FC3A1738CD2445E21E32F18B027B3FFA34BB05F4`, 6.32 MB), both fixes confirmed in bundled assets. NOT yet runtime-tested against a real private bucket (user hasn't created it) — first real upload+playback is the remaining check.
 
 ## Current State (verified against repo)
-- **Working**: `main` synced with `origin/main` (HEAD `d5a42db`), tree clean. `npm run typecheck` **0 errors**; build clean. Production live; GitHub Release `v1.4.0` live; update feed serves 1.4.0; APK asset SHA-256 matches local build.
+- **Working**: `main` synced with `origin/main` (HEAD `1ccf1d3`), tree clean. `npm run typecheck` **0 errors**; build clean. Production live at 1.4.2 (`/api/config` verified); GitHub Release `v1.4.2` live; update feed serves 1.4.2; APK asset digest matches local byte-for-byte; `/api/media/play` deployed (400 on missing param as designed).
 - **Activation needed (user action, no code)**:
-  - **Media storage**: add B2/R2 keys in Admin → Storage before teachers can attach audio/video (feature ships disabled until a bucket is connected).
+  - **Media storage**: add B2/R2 keys in Admin → Storage before teachers can attach audio/video. **B2 Private bucket is fine (no card/fee)** — create bucket as Private, key with readFiles+writeFiles+deleteFiles, connect in Admin → Storage; playback is signed server-side since v1.4.2.
   - **AI Studio**: each teacher adds their own provider key(s) in AI Studio → Providers.
   - Guest exams need no setup (anonymous auth already enabled).
 - **Gaps / Watch-outs**:
