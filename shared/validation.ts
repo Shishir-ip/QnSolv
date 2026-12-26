@@ -501,11 +501,19 @@ export const aiChatMessageSchema = z.object({
   images: z.array(aiImageDataUrl).max(4).optional(),
 });
 
+/** Compact summary of drafts the teacher already has, so follow-ups add instead of regenerate. */
+export const aiExistingQuestionSchema = z.object({
+  type: z.enum(AI_QUESTION_TYPES),
+  prompt: z.string().max(400),
+  marks: z.number().min(0).optional(),
+});
+
 export const aiChatBody = z.object({
   providerId: aiProviderId,
   messages: z.array(aiChatMessageSchema).min(1).max(40),
   options: aiChatOptionsSchema.optional(),
   wantQuestions: z.boolean(),
+  existingQuestions: z.array(aiExistingQuestionSchema).max(60).optional(),
 });
 
 /** One simplified question item as the model is instructed to output it. */

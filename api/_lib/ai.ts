@@ -164,3 +164,58 @@ export function parseModelJson(text: string): Record<string, unknown> | null {
     return null;
   }
 }
+
+/**
+ * Recovers usable content when the model's JSON was cut off mid-stream (token limit):
+ * walks the "questions" array with a string-aware brace counter and keeps every item
+ * that closed cleanly. Also extracts the "reply" string if it completed.
+ */
+export function salvageModelJson(text: string): { reply?: string; questions: unknown[] } | null {
+  let t = text.trim();
+  const fence = /```(?:json)?\s*([\s\S]*)/i.exec(t);
+  if (fence?.[1]) t = fence[1].replace(/```\s*$/, '').trim();
+  const keyMatch = /"questions"\s*:\s*\[/.exec(t);
+  if (!keyMatch) return null;
+  const arrStart = t.indexOf('[', keyMatch.index);
+  const questions: unknown[] = [];
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  let objStart = -1;
+  for (let i = arrStart; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') inStr = true;
+    else if (c === '{' || c === '[') {
+      if (c === '{' && depth === 1) objStart = i;
+      depth += 1;
+    } else if (c === '}' || c === ']') {
+      depth -= 1;
+      if (depth === 1 && objStart >= 0) {
+        try {
+          questions.push(JSON.parse(t.slice(objStart, i + 1)));
+        } catch {
+          /* incomplete item — skip */
+        }
+        objStart = -1;
+      }
+      if (depth <= 0) break;
+    }
+  }
+  if (questions.length === 0) return null;
+  const replyMatch = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t);
+  let reply: string | undefined;
+  if (replyMatch?.[1]) {
+    try {
+      reply = JSON.parse(`"${replyMatch[1]}"`) as string;
+    } catch {
+      reply = undefined;
+    }
+  }
+  return { reply, questions };
+}

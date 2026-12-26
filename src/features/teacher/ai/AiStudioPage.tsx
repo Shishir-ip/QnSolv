@@ -31,6 +31,9 @@ const TEMPLATES = [
   '5 fill-in-the-blank questions from the attached notes',
 ];
 
+/** One-click follow-ups that ADD to the existing drafts instead of regenerating them. */
+const FOLLOW_UPS = ['Add 5 more MCQs', 'Add 2 short questions', 'Add 2 long questions with model answers', 'Add 5 true/false questions'];
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -81,6 +84,7 @@ export function AiStudioPage() {
 
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const lastPayloadRef = useRef<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     if (!list.data) return;
@@ -141,8 +145,11 @@ export function AiStudioPage() {
     if (fileRef.current) fileRef.current.value = '';
   };
 
-  const send = async () => {
-    const prompt = input.trim();
+  const appendAssistant = (res: AiChatResponse) =>
+    setThread((t) => [...t, { id: randomId(8), role: 'assistant', content: res.reply, drafts: res.questions, dropped: res.dropped }]);
+
+  const send = async (text?: string) => {
+    const prompt = (text ?? input).trim();
     if ((!prompt && attachments.length === 0) || !selectedId || sending) return;
     const pdfs = attachments.filter((a) => a.kind === 'pdf');
     const images = attachments.filter((a) => a.kind === 'image').map((a) => a.dataUrl!);
@@ -162,29 +169,57 @@ export function AiStudioPage() {
       ...(m.images?.length ? { images: m.images } : {}),
     }));
     setThread((t) => [...t, userMsg]);
-    setInput('');
+    if (text === undefined) setInput('');
     setAttachments([]);
     setError(null);
     setSending(true);
+    const payload: Record<string, unknown> = {
+      providerId: selectedId,
+      messages: history,
+      options: {
+        difficulty,
+        marks,
+        count,
+        types,
+        language: language.trim() || undefined,
+        instructions: instructions.trim() || undefined,
+      },
+      wantQuestions: questionMode,
+      // Tell the model what already exists so "add 2 short questions" adds instead of regenerating.
+      ...(allDrafts.length
+        ? {
+            existingQuestions: allDrafts.map((d) => ({
+              type: d.question.type as AiQuestionType,
+              prompt: d.question.statement.slice(0, 400),
+              marks: d.question.marks,
+            })),
+          }
+        : {}),
+    };
+    lastPayloadRef.current = payload;
     try {
-      const res = await apiPost<AiChatResponse>(
-        '/api/ai/chat',
-        {
-          providerId: selectedId,
-          messages: history,
-          options: {
-            difficulty,
-            marks,
-            count,
-            types,
-            language: language.trim() || undefined,
-            instructions: instructions.trim() || undefined,
-          },
-          wantQuestions: questionMode,
-        },
-        { timeoutMs: 120_000 },
-      );
-      setThread((t) => [...t, { id: randomId(8), role: 'assistant', content: res.reply, drafts: res.questions, dropped: res.dropped }]);
+      const res = await apiPost<AiChatResponse>('/api/ai/chat', payload, { timeoutMs: 120_000 });
+      appendAssistant(res);
+      lastPayloadRef.current = null;
+    } catch (err) {
+      const message = describeError(err);
+      setError(message);
+      toast.error('AI request failed', message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  /** Re-sends the exact last request after a failure (no duplicate user bubble). */
+  const retry = async () => {
+    const payload = lastPayloadRef.current;
+    if (!payload || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      const res = await apiPost<AiChatResponse>('/api/ai/chat', payload, { timeoutMs: 120_000 });
+      appendAssistant(res);
+      lastPayloadRef.current = null;
     } catch (err) {
       const message = describeError(err);
       setError(message);
@@ -313,7 +348,7 @@ export function AiStudioPage() {
           {allDrafts.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 shadow-card">
               <p className="text-sm text-muted">
-                {allDrafts.length} draft question{allDrafts.length === 1 ? '' : 's'} ready — edit them above, then create an exam.
+                {allDrafts.length} draft question{allDrafts.length === 1 ? '' : 's'} · {allDrafts.reduce((s, d) => s + (d.question.marks || 0), 0)} marks total — edit them above, then create an exam.
               </p>
               <Button loading={creating} onClick={() => void createExamFromDrafts()}>
                 <FilePlus2 aria-hidden /> Create exam from {allDrafts.length} drafts
@@ -323,9 +358,24 @@ export function AiStudioPage() {
 
           <Card className="space-y-3 p-3 sm:p-4">
             {error && (
-              <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-                {error}
-              </p>
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+                <p className="min-w-0 flex-1">{error}</p>
+                {lastPayloadRef.current && (
+                  <Button variant="secondary" size="sm" loading={sending} onClick={() => void retry()}>
+                    Retry
+                  </Button>
+                )}
+              </div>
+            )}
+            {allDrafts.length > 0 && !sending && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">Quick add:</span>
+                {FOLLOW_UPS.map((t) => (
+                  <Chip key={t} icon={<Wand2 />} onClick={() => void send(t)}>
+                    {t}
+                  </Chip>
+                ))}
+              </div>
             )}
             {attachments.length > 0 && (
               <div className="flex flex-wrap gap-2">
