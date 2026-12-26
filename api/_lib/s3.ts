@@ -164,7 +164,7 @@ export async function s3SignedFetch(
     return await fetch(url, {
       method,
       headers: { ...headers, authorization },
-      body: opts.body,
+      body: opts.body ? new Uint8Array(opts.body) : undefined,
       signal: controller.signal,
     });
   } finally {

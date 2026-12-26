@@ -61,7 +61,7 @@ export default withApi(async (req, res) => {
   form.append('key', key);
   form.append('action', 'upload');
   form.append('format', 'json');
-  form.append('source', new Blob([file.data], { type: mime }), safeFilename(file.filename, mime));
+  form.append('source', new Blob([new Uint8Array(file.data)], { type: mime }), safeFilename(file.filename, mime));
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25_000);
